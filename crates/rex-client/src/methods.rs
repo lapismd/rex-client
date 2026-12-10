@@ -365,6 +365,16 @@ impl ControlConnection {
         Ok(list.sessions.unwrap_or_default())
     }
 
+    /// Lets the connection call methods on every session without joining any,
+    /// receiving session-scope events, and returns the session snapshot.
+    pub async fn session_attach_all(&self) -> Result<Vec<SessionSummary>, RexError> {
+        let list: SessionList = self
+            .call("session.attach_all", &json!({ "event_scope": "session" }))
+            .await?
+            .value;
+        Ok(list.sessions.unwrap_or_default())
+    }
+
     pub async fn session_create(&self, args: &CreateSession) -> Result<CreatedSession, RexError> {
         Ok(self.call("session.create", args).await?.value)
     }
