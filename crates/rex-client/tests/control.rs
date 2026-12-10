@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rex_client::control::{CloseCause, ControlEvent};
-use rex_client::methods::{OwnMode, Side, SplitDirection};
+use rex_client::methods::{LayerState, OwnMode, Side, SplitDirection};
 use rex_client::ordered::OrderedWriter;
 use rex_client::testkit::{FakeReply, FakeRex, FakeWelcome, session_event};
 use rex_client::{ClientInfo, ControlConnection, ControlOptions, ErrorCode, RexError};
@@ -307,6 +307,11 @@ async fn typed_methods_send_revision_18_shapes() {
             "session.own_block" => json!({"blocks": [{"block_id": "block:1", "owner": "client:fake"}]}),
             "data.connect" => json!({"ticket": "AAECAwQFBgcICQoLDA0ODw", "expires_in_ms": 60000}),
             "com.superlogical.terminal.resize" => json!({}),
+            "session.float_block" => json!({"layer_id": "layer:f", "revision": 6}),
+            "session.move_block" => json!({"created_split_id": "split:b", "revision": 7}),
+            "session.resize_layer" => json!({"revision": 8}),
+            "session.set_layer_state" => json!({"revision": 9}),
+            "session.list_clients" => json!({"clients": [{"client_id": "client:fake", "principal": {"kind": "peer", "transport": "unix", "display": "uid 501"}, "connected_at": "2026-01-01T00:00:00Z"}]}),
             _ => json!({}),
         })
     });
@@ -353,6 +358,40 @@ async fn typed_methods_send_revision_18_shapes() {
         .terminal_resize("session:s", "block:1", 120, 40)
         .await
         .unwrap();
+    let rect = |x, y, w, h| rex_client::view::Rect { x, y, w, h };
+    let floated = control
+        .session_float_block("session:s", "block:2", rect(0.1, 0.1, 0.6, 0.5))
+        .await
+        .unwrap();
+    assert_eq!(floated.layer_id.as_deref(), Some("layer:f"));
+    let moved = control
+        .session_move_block(&rex_client::methods::MoveBlock {
+            session_id: "session:s".into(),
+            block_id: "block:2".into(),
+            anchor_block_id: "block:1".into(),
+            direction: Some(SplitDirection::Vertical),
+            side: Some(Side::Before),
+            ratio: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(moved.revision, 7);
+    assert_eq!(
+        control
+            .session_resize_layer("session:s", "layer:f", rect(0.2, 0.2, 0.5, 0.5))
+            .await
+            .unwrap(),
+        8
+    );
+    assert_eq!(
+        control
+            .session_set_layer_state("session:s", "layer:f", LayerState::Minimized, false)
+            .await
+            .unwrap(),
+        9
+    );
+    let clients = control.session_list_clients("session:s").await.unwrap();
+    assert_eq!(clients[0].client_id.as_deref(), Some("client:fake"));
 
     let requests = rex.requests();
     let find = |name: &str| {
@@ -371,9 +410,39 @@ async fn typed_methods_send_revision_18_shapes() {
     assert_eq!(find("data.connect")["subprotocol"], "rex.data.terminal.v1");
     assert_eq!(find("data.connect")["data_ref_id"], "terminal");
     assert_eq!(
+        find("session.float_block")["bounds"],
+        json!([0.1, 0.1, 0.6, 0.5])
+    );
+    assert_eq!(
+        find("session.move_block"),
+        json!({"session_id": "session:s", "block_id": "block:2", "anchor_block_id": "block:1", "direction": "vertical", "side": "before"})
+    );
+    assert_eq!(
+        find("session.resize_layer")["bounds"],
+        json!([0.2, 0.2, 0.5, 0.5])
+    );
+    assert_eq!(
+        find("session.set_layer_state"),
+        json!({"session_id": "session:s", "layer_id": "layer:f", "state": "minimized"})
+    );
+    assert_eq!(
         find("com.superlogical.terminal.resize")["args"],
         json!({"columns": 120, "rows": 40})
     );
+    let before = rex.requests().len();
+    assert!(
+        control
+            .session_float_block("session:s", "block:1", rect(0.6, 0.0, 0.5, 0.5))
+            .await
+            .is_err()
+    );
+    assert!(
+        control
+            .session_set_layer_state("session:s", "layer:f", LayerState::Minimized, true)
+            .await
+            .is_err()
+    );
+    assert_eq!(rex.requests().len(), before, "invalid calls are not sent");
     assert!(
         control
             .session_resize_pane(&rex_client::methods::ResizePane {
