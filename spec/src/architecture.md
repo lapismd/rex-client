@@ -1,0 +1,15 @@
+# Architecture
+
+The repository holds one Cargo workspace with one library crate,
+`crates/rex-client`. Package scripts in `package.json` wrap Cargo and the
+specification validator.
+
+## Requirements
+
+| ID          | Requirement                                                                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RXC-PKG-001 | The crate MUST be named `rex-client`, MUST forbid `unsafe` code, and MUST be consumable by Git revision from sibling repositories without a crates.io release.                                            |
+| RXC-PKG-002 | The crate MUST depend only on Tokio, tokio-tungstenite, futures-util, serde, serde_json, base64, and thiserror at runtime. It MUST NOT depend on Lapis, terminal-host, or any rendering library.          |
+| RXC-PKG-003 | `pnpm build`, `pnpm check`, and `pnpm test` MUST run Cargo build, rustfmt, Clippy with warnings denied, and the full test suite.                                                                          |
+| RXC-PKG-004 | The repository MUST be MIT licensed, and `NOTICE.md` MUST credit the MIT community clients that informed the design. It MUST NOT vendor Rex Server documentation or code from projects without a license. |
+| RXC-PKG-005 | The `testkit` feature MUST provide an in-process fake Rex Server so consumers can test against the protocol without a real Rex installation. The feature MUST be off by default.                          |

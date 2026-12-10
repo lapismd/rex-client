@@ -1,0 +1,26 @@
+# Specification governance
+
+Canonical requirements live under `spec/src`. Protected implementation changes
+MUST update the mapped chapter in the same Jujutsu change.
+
+## Requirements
+
+| ID          | Requirement                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| RXC-GOV-001 | `spec/src` MUST remain the canonical standalone specification and MUST build with mdBook.                                |
+| RXC-GOV-002 | Protected crate, package, and agent-guidance changes MUST update an owning canonical chapter in the same Jujutsu change. |
+| RXC-GOV-003 | Every normative requirement ID MUST be unique and MUST have exactly one verification row with concrete evidence.         |
+
+## Change map
+
+| Protected area                                                                                                                   | Required chapter     |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `crates/rex-client/src/control.rs`, `protocol.rs`, `methods.rs`, `ordered.rs`, `error.rs`                                        | `control.md`         |
+| `crates/rex-client/src/handshake.rs`, `snapshot.rs`, `apc.rs`, `stream.rs`                                                       | `data.md`            |
+| `crates/rex-client/src/view.rs`                                                                                                  | `view.md`            |
+| `crates/rex-client/src/transport.rs`, `socket_path.rs`, `testkit.rs`                                                             | `transport.md`       |
+| `Cargo.toml`, `Cargo.lock`, `crates/rex-client/Cargo.toml`, `src/lib.rs`, `package.json`, `README.md`, `NOTICE.md`, `LICENSE.md` | `architecture.md`    |
+| `spec-validator.config.mjs`, `AGENTS.md`, `pnpm-workspace.yaml`, `spec/book.toml`, `.gitignore`, `.prettierignore`               | `spec-governance.md` |
+
+Tracked `AGENTS.md` is standing workflow: after a verified slice, commit with
+Jujutsu. Do not wait for a later user request.

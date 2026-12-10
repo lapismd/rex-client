@@ -1,0 +1,4 @@
+target/
+spec/book/
+pnpm-lock.yaml
+crates/rex-client/fixtures/

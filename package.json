@@ -1,0 +1,28 @@
+{
+  "name": "@lapismd/rex-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rust client for the Rex terminal multiplexer control and data protocols",
+  "license": "MIT",
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "cargo build --workspace --locked",
+    "check": "pnpm spec:validate && cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings && prettier --check .",
+    "test": "cargo test --workspace --locked",
+    "test:live": "REX_LIVE=1 cargo test --workspace --locked -- --ignored live_",
+    "format": "cargo fmt --all && prettier --write .",
+    "spec:build": "spec-validator build",
+    "spec:check": "spec-validator check",
+    "spec:first": "spec-validator first",
+    "spec:validate": "spec-validator validate",
+    "spec:search": "spec-validator search --"
+  },
+  "devDependencies": {
+    "@lapismd/spec-validator": "^0.2.1",
+    "prettier": "^3.6.2"
+  }
+}

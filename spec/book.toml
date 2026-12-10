@@ -1,0 +1,10 @@
+[book]
+title = "Rex Client Specification"
+authors = ["LapisMD contributors"]
+description = "Canonical requirements and verification evidence for the rex-client crate."
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false

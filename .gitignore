@@ -1,0 +1,10 @@
+node_modules/
+spec/book/
+.qmd/index.sqlite*
+*.log
+.DS_Store
+tmp/
+AGENTS.override.md
+.cursor/
+
+/target/
