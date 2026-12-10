@@ -300,7 +300,7 @@ async fn typed_methods_send_revision_18_shapes() {
     let rex = FakeRex::new();
     rex.on_request(|method, payload| {
         FakeReply::Ok(match method {
-            "session.list" => json!({"sessions": [{"session_id": "session:s", "label": "work"}]}),
+            "session.list" | "session.attach_all" => json!({"sessions": [{"session_id": "session:s", "label": "work"}]}),
             "session.attach" => json!({"client_id": "client:fake", "view": view_json(3)}),
             "session.new_split" => json!({"anchor_id": payload["anchor_id"], "block_ids": ["block:2"], "split_ids": ["split:a"], "revision": 4}),
             "session.resize_pane" => json!({"revision": 5}),
@@ -318,6 +318,15 @@ async fn typed_methods_send_revision_18_shapes() {
     let (control, _events) = connect(&rex).await;
     let sessions = control.session_list().await.unwrap();
     assert_eq!(sessions[0].label, "work");
+    let sessions = control.session_attach_all().await.unwrap();
+    assert_eq!(sessions[0].session_id, "session:s");
+    let scope = rex
+        .requests()
+        .into_iter()
+        .find(|(method, _)| method == "session.attach_all")
+        .unwrap()
+        .1;
+    assert_eq!(scope["event_scope"], "session");
     let attached = control.session_attach("session:s").await.unwrap();
     assert_eq!(attached.value.view.revision, 3);
     assert_eq!(attached.value.client_id, "client:fake");
