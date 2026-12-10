@@ -311,6 +311,8 @@ async fn typed_methods_send_revision_18_shapes() {
             "session.move_block" => json!({"created_split_id": "split:b", "revision": 7}),
             "session.resize_layer" => json!({"revision": 8}),
             "session.set_layer_state" => json!({"revision": 9}),
+            "session.set_label" => json!({"revision": 10}),
+            "session.set_window_label" => json!({"revision": 11}),
             "session.list_clients" => json!({"clients": [{"client_id": "client:fake", "principal": {"kind": "peer", "transport": "unix", "display": "uid 501"}, "connected_at": "2026-01-01T00:00:00Z"}]}),
             _ => json!({}),
         })
@@ -327,6 +329,43 @@ async fn typed_methods_send_revision_18_shapes() {
         .unwrap()
         .1;
     assert_eq!(scope["event_scope"], "session");
+    assert_eq!(
+        control.session_set_label("session:s", "ops").await.unwrap(),
+        10
+    );
+    assert_eq!(
+        control
+            .session_set_window_label("session:s", "window:w", "editor")
+            .await
+            .unwrap(),
+        11
+    );
+    let labels: Vec<_> = rex
+        .requests()
+        .into_iter()
+        .filter(|(method, _)| method.starts_with("session.set_"))
+        .map(|(_, payload)| payload)
+        .collect();
+    assert_eq!(
+        labels[0],
+        json!({"session_id": "session:s", "label": "ops"})
+    );
+    assert_eq!(
+        labels[1],
+        json!({"session_id": "session:s", "window_id": "window:w", "label": "editor"})
+    );
+    assert!(
+        control
+            .session_set_label("session:s", &"x".repeat(129))
+            .await
+            .is_err()
+    );
+    assert!(
+        control
+            .session_set_label("session:s", "a\u{7}b")
+            .await
+            .is_err()
+    );
     let attached = control.session_attach("session:s").await.unwrap();
     assert_eq!(attached.value.view.revision, 3);
     assert_eq!(attached.value.client_id, "client:fake");
