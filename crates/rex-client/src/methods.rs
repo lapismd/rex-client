@@ -432,6 +432,39 @@ impl ControlConnection {
         Ok(result.revision)
     }
 
+    /// Rename a session. Rex trims the label; an empty label restores the
+    /// name it chose when it created the session.
+    pub async fn session_set_label(&self, session_id: &str, label: &str) -> Result<u64, RexError> {
+        check_label(label)?;
+        let result: Revision = self
+            .call(
+                "session.set_label",
+                &json!({ "session_id": session_id, "label": label }),
+            )
+            .await?
+            .value;
+        Ok(result.revision)
+    }
+
+    /// Rename a window. Rex trims the label; an empty label restores a
+    /// default made from the window's ID.
+    pub async fn session_set_window_label(
+        &self,
+        session_id: &str,
+        window_id: &str,
+        label: &str,
+    ) -> Result<u64, RexError> {
+        check_label(label)?;
+        let result: Revision = self
+            .call(
+                "session.set_window_label",
+                &json!({ "session_id": session_id, "window_id": window_id, "label": label }),
+            )
+            .await?
+            .value;
+        Ok(result.revision)
+    }
+
     pub async fn session_new_split(&self, args: &NewSplit) -> Result<NewSplitResult, RexError> {
         Ok(self.call("session.new_split", args).await?.value)
     }
@@ -741,6 +774,18 @@ impl ControlConnection {
             }
         }
     }
+}
+
+/// Rex rejects labels over 128 characters or with control characters, after
+/// trimming; reject them before sending.
+fn check_label(label: &str) -> Result<(), RexError> {
+    let label = label.trim();
+    if label.chars().count() > 128 || label.chars().any(char::is_control) {
+        return Err(RexError::Protocol(
+            "label must be at most 128 characters without control characters".into(),
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
