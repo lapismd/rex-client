@@ -4,11 +4,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use rex_client::methods::{CreateSession, InitialWindow, LayoutSpec, OwnMode};
+use rex_client::methods::{CreateSession, InitialWindow, LayoutSpec, OwnMode, Ticket};
 use rex_client::socket_path::default_socket_path;
 use rex_client::transport::RexTransport;
 use rex_client::{
-    ClientInfo, ControlConnection, ControlOptions, StreamEvent, TerminalStream, UnixTransport,
+    ClientInfo, ControlConnection, ControlOptions, StreamEnd, StreamEvent, TerminalStream,
+    UnixTransport,
 };
 use serde_json::json;
 
@@ -100,4 +101,81 @@ async fn live_session_round_trip() {
         .await
         .unwrap();
     control.close().await;
+}
+
+/// A block with no data source of the requested name ends its stream as
+/// unavailable (close 1008), which `StreamEnd::Unavailable` reports.
+#[tokio::test]
+#[ignore = "needs a real Rex Server; set REX_LIVE=1"]
+async fn live_a_missing_data_source_ends_unavailable() {
+    let Some(transport) = live() else { return };
+    let transport: Arc<dyn RexTransport> = Arc::new(transport);
+    let (control, _events) = ControlConnection::connect(
+        transport.as_ref(),
+        ControlOptions::new(ClientInfo::app(
+            "rex-client-live-test",
+            env!("CARGO_PKG_VERSION"),
+        )),
+    )
+    .await
+    .unwrap();
+    let created = control
+        .session_create(&CreateSession {
+            label: Some(format!(
+                "rex-client-live-unavailable-{}",
+                std::process::id()
+            )),
+            initial_windows: vec![InitialWindow {
+                window_label: None,
+                layout: LayoutSpec::shell(),
+            }],
+        })
+        .await
+        .unwrap();
+    let session = created.session_id.clone();
+    let attached = control.session_attach(&session).await.unwrap();
+    let block = attached.value.view.windows[0].layers[0]
+        .layout
+        .as_ref()
+        .unwrap()
+        .first_block()
+        .to_owned();
+    let ticket: Ticket = serde_json::from_value(
+        control
+            .call_value(
+                "data.connect",
+                json!({
+                    "session_id": session,
+                    "block_id": block,
+                    "data_ref_id": "lapis-no-such-data",
+                    "subprotocol": rex_client::TERMINAL_SUBPROTOCOL,
+                }),
+            )
+            .await
+            .unwrap()
+            .value,
+    )
+    .unwrap();
+    let end = match TerminalStream::open(transport.clone(), &ticket.ticket).await {
+        Ok(mut stream) => loop {
+            match tokio::time::timeout(Duration::from_secs(5), stream.next())
+                .await
+                .expect("the stream ends in time")
+            {
+                Ok(_) => continue,
+                Err(end) => break end,
+            }
+        },
+        Err(error) => panic!("the handshake succeeds before the close: {error}"),
+    };
+    control
+        .call_value("session.destroy", json!({ "session_id": session }))
+        .await
+        .unwrap();
+    control.close().await;
+    assert!(
+        matches!(end, StreamEnd::Unavailable { .. }),
+        "unexpected end: {end:?}"
+    );
+    assert!(!end.resumable());
 }
