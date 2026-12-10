@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::control::{ControlConnection, Reply};
 use crate::error::{ErrorCode, RexError};
 use crate::handshake::DataTicket;
-use crate::view::SessionView;
+use crate::view::{Rect, SessionView};
 
 /// The flavor of an interactive shell terminal.
 pub const SHELL_FLAVOR: &str = "com.superlogical.terminal.shell";
@@ -49,6 +49,9 @@ pub enum LayoutSpec {
         flavor: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         label: Option<String>,
+        /// Flavor options, such as `{"cwd": "/tmp"}` for a shell.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        options: Option<Value>,
     },
     Split {
         direction: SplitDirection,
@@ -65,8 +68,91 @@ impl LayoutSpec {
         Self::Block {
             flavor: SHELL_FLAVOR.into(),
             label: None,
+            options: None,
         }
     }
+
+    /// One shell terminal that starts in `cwd`.
+    pub fn shell_in(cwd: impl Into<String>) -> Self {
+        Self::Block {
+            flavor: SHELL_FLAVOR.into(),
+            label: None,
+            options: Some(json!({ "cwd": cwd.into() })),
+        }
+    }
+}
+
+/// How a floating layer is presented.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LayerState {
+    Normal,
+    Minimized,
+}
+
+/// Checks that bounds fit inside the window, as the server requires, and
+/// encodes them as `[x, y, w, h]`.
+fn bounds(rect: Rect) -> Result<[f64; 4], RexError> {
+    let Rect { x, y, w, h } = rect;
+    let fits = [x, y, w, h].iter().all(|value| value.is_finite())
+        && x >= 0.0
+        && y >= 0.0
+        && w > 0.0
+        && h > 0.0
+        && x + w <= 1.0 + f64::EPSILON
+        && y + h <= 1.0 + f64::EPSILON;
+    if fits {
+        Ok([x, y, w, h])
+    } else {
+        Err(RexError::Protocol(
+            "layer bounds must fit inside the window".into(),
+        ))
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct MoveBlock {
+    pub session_id: String,
+    pub block_id: String,
+    pub anchor_block_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub direction: Option<SplitDirection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<Side>,
+    /// Strictly between 0 and 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct MovedBlock {
+    #[serde(default)]
+    pub created_split_id: Option<String>,
+    #[serde(default)]
+    pub removed_split_id: Option<String>,
+    pub revision: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct FloatedBlock {
+    #[serde(default)]
+    pub layer_id: Option<String>,
+    pub revision: u64,
+}
+
+/// A client attached to a session. Principal details are not decoded.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct SessionClient {
+    #[serde(default)]
+    pub client_id: Option<String>,
+    #[serde(default)]
+    pub connection_state: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SessionClients {
+    #[serde(default)]
+    clients: Option<Vec<SessionClient>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -425,6 +511,89 @@ impl ControlConnection {
         Ok(owners.blocks.unwrap_or_default())
     }
 
+    /// Clients attached to a session with `session.attach` or `bootstrap`.
+    pub async fn session_list_clients(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<SessionClient>, RexError> {
+        let clients: SessionClients = self
+            .call("session.list_clients", &json!({ "session_id": session_id }))
+            .await?
+            .value;
+        Ok(clients.clients.unwrap_or_default())
+    }
+
+    /// Moves a tiled block into a new floating layer at `bounds`.
+    pub async fn session_float_block(
+        &self,
+        session_id: &str,
+        block_id: &str,
+        rect: Rect,
+    ) -> Result<FloatedBlock, RexError> {
+        let bounds = bounds(rect)?;
+        Ok(self
+            .call(
+                "session.float_block",
+                &json!({ "session_id": session_id, "block_id": block_id, "bounds": bounds }),
+            )
+            .await?
+            .value)
+    }
+
+    /// Moves a block, from any layer or window, into a new split beside an
+    /// anchor block.
+    pub async fn session_move_block(&self, args: &MoveBlock) -> Result<MovedBlock, RexError> {
+        if args
+            .ratio
+            .is_some_and(|ratio| !(ratio > 0.0 && ratio < 1.0))
+        {
+            return Err(RexError::Protocol(
+                "move ratio must be between 0 and 1".into(),
+            ));
+        }
+        Ok(self.call("session.move_block", args).await?.value)
+    }
+
+    /// Moves or resizes a floating layer.
+    pub async fn session_resize_layer(
+        &self,
+        session_id: &str,
+        layer_id: &str,
+        rect: Rect,
+    ) -> Result<u64, RexError> {
+        let bounds = bounds(rect)?;
+        let result: Revision = self
+            .call(
+                "session.resize_layer",
+                &json!({ "session_id": session_id, "layer_id": layer_id, "bounds": bounds }),
+            )
+            .await?
+            .value;
+        Ok(result.revision)
+    }
+
+    /// Minimizes a floating layer or returns it to normal. `focus` also
+    /// raises and focuses a normal layer.
+    pub async fn session_set_layer_state(
+        &self,
+        session_id: &str,
+        layer_id: &str,
+        state: LayerState,
+        focus: bool,
+    ) -> Result<u64, RexError> {
+        if focus && state == LayerState::Minimized {
+            return Err(RexError::Protocol(
+                "a minimized layer cannot take focus".into(),
+            ));
+        }
+        let mut args = json!({ "session_id": session_id, "layer_id": layer_id, "state": state });
+        if focus {
+            args["focus"] = json!(true);
+        }
+        let result: Revision = self.call("session.set_layer_state", &args).await?.value;
+        Ok(result.revision)
+    }
+
     /// Closes a block and ends its program.
     pub async fn block_close(
         &self,
@@ -577,8 +746,13 @@ mod tests {
             after: Box::new(LayoutSpec::Block {
                 flavor: SHELL_FLAVOR.into(),
                 label: Some("logs".into()),
+                options: None,
             }),
         };
+        assert_eq!(
+            serde_json::to_value(LayoutSpec::shell_in("/tmp")).unwrap(),
+            json!({"block": {"flavor": SHELL_FLAVOR, "options": {"cwd": "/tmp"}}})
+        );
         assert_eq!(
             serde_json::to_value(&layout).unwrap(),
             json!({"split": {
@@ -604,5 +778,23 @@ mod tests {
         assert_eq!(value["direction"], "vertical");
         assert_eq!(value["side"], "after");
         assert_eq!(value["anchor_id"], "block:1");
+    }
+
+    #[test]
+    fn bounds_must_fit_the_window() {
+        let rect = |x, y, w, h| Rect { x, y, w, h };
+        assert_eq!(
+            bounds(rect(0.1, 0.2, 0.5, 0.4)).unwrap(),
+            [0.1, 0.2, 0.5, 0.4]
+        );
+        assert!(bounds(rect(0.0, 0.0, 1.0, 1.0)).is_ok());
+        for bad in [
+            rect(-0.1, 0.0, 0.5, 0.5),
+            rect(0.6, 0.0, 0.5, 0.5),
+            rect(0.0, 0.0, 0.0, 0.5),
+            rect(0.0, f64::NAN, 0.5, 0.5),
+        ] {
+            assert!(bounds(bad).is_err());
+        }
     }
 }
