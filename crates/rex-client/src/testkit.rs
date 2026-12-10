@@ -575,3 +575,62 @@ impl RexTransport for FakeTransport {
         })
     }
 }
+
+/// A stand-in for `ssh -L listen.sock:target.sock`: a byte proxy from one
+/// Unix socket to another, created with mode 0600 as OpenSSH does.
+///
+/// [`UnixForward::close`] drops the listener and every proxied connection,
+/// as a tunnel that dies does.
+pub struct UnixForward {
+    listen: std::path::PathBuf,
+    tasks: Arc<Mutex<Vec<tokio::task::AbortHandle>>>,
+}
+
+impl UnixForward {
+    /// Listens on `listen` and forwards each connection to `target`.
+    pub async fn start(listen: &Path, target: &Path) -> std::io::Result<Self> {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::remove_file(listen);
+        let listener = tokio::net::UnixListener::bind(listen)?;
+        std::fs::set_permissions(listen, std::fs::Permissions::from_mode(0o600))?;
+        let tasks: Arc<Mutex<Vec<tokio::task::AbortHandle>>> = Arc::default();
+        let target = target.to_owned();
+        let held = tasks.clone();
+        let accept = tokio::spawn(async move {
+            while let Ok((mut inbound, _)) = listener.accept().await {
+                let target = target.clone();
+                let proxy = tokio::spawn(async move {
+                    if let Ok(mut outbound) = tokio::net::UnixStream::connect(&target).await {
+                        let _ = tokio::io::copy_bidirectional(&mut inbound, &mut outbound).await;
+                    }
+                });
+                held.lock().unwrap().push(proxy.abort_handle());
+            }
+        });
+        tasks.lock().unwrap().push(accept.abort_handle());
+        Ok(Self {
+            listen: listen.to_owned(),
+            tasks,
+        })
+    }
+
+    /// The forwarded socket that clients connect to.
+    pub fn path(&self) -> &Path {
+        &self.listen
+    }
+
+    /// Stops forwarding, drops every proxied connection, and removes the
+    /// socket.
+    pub fn close(&self) {
+        for task in self.tasks.lock().unwrap().drain(..) {
+            task.abort();
+        }
+        let _ = std::fs::remove_file(&self.listen);
+    }
+}
+
+impl Drop for UnixForward {
+    fn drop(&mut self) {
+        self.close();
+    }
+}

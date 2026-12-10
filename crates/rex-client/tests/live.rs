@@ -179,3 +179,41 @@ async fn live_a_missing_data_source_ends_unavailable() {
     );
     assert!(!end.resumable());
 }
+/// The effective uid: the owner of a file this process creates.
+fn own_uid() -> u32 {
+    use std::os::unix::fs::MetadataExt;
+    let probe = std::env::temp_dir().join(format!("rex-client-uid-{}", std::process::id()));
+    std::fs::write(&probe, b"").unwrap();
+    let uid = std::fs::metadata(&probe).unwrap().uid();
+    let _ = std::fs::remove_file(&probe);
+    uid
+}
+
+/// A real Rex Server on another machine, reached through the local end of
+/// `ssh -L` named by `REX_FORWARDED_SOCKET`, with the owner-only policy.
+#[tokio::test]
+#[ignore = "needs a forwarded Rex Server; set REX_LIVE=1 and REX_FORWARDED_SOCKET"]
+async fn live_forwarded_socket() {
+    if std::env::var("REX_LIVE").as_deref() != Ok("1") {
+        return;
+    }
+    let Ok(path) = std::env::var("REX_FORWARDED_SOCKET") else {
+        return;
+    };
+    let transport =
+        UnixTransport::new(path).with_policy(rex_client::SocketPolicy::OwnedBy(own_uid()));
+    let (control, _events) = ControlConnection::connect(
+        &transport,
+        ControlOptions::new(ClientInfo::app(
+            "rex-client-live-test",
+            env!("CARGO_PKG_VERSION"),
+        )),
+    )
+    .await
+    .unwrap();
+    assert!(control.info().api_revision >= 18);
+    let status = control.server_status().await.unwrap();
+    assert!(status.host_id.is_some(), "a forwarded Rex reports its host");
+    control.session_list().await.unwrap();
+    control.close().await;
+}

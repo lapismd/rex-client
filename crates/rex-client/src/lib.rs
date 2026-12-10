@@ -33,7 +33,7 @@ pub use control::{ControlConnection, ControlEvent, ControlOptions, Reply};
 pub use error::{ErrorCode, RexError, ServerError};
 pub use protocol::{ClientInfo, ReconnectToken};
 pub use stream::{StreamEnd, StreamEvent, TerminalStream};
-pub use transport::{RexTransport, UnixTransport};
+pub use transport::{RexTransport, SocketPolicy, UnixTransport};
 pub use view::SessionView;
 
 /// The Rex control API revision this crate speaks.
