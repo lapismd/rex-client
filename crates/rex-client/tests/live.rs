@@ -96,6 +96,8 @@ async fn live_session_round_trip() {
             .unwrap()
             .is_empty()
     );
+    let size = control.terminal_size(&session, &block).await.unwrap();
+    assert!(size.columns > 0 && size.rows > 0, "{size:?}");
     control
         .call_value("session.destroy", json!({ "session_id": session }))
         .await

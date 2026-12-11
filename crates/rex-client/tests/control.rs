@@ -307,6 +307,7 @@ async fn typed_methods_send_revision_18_shapes() {
             "session.own_block" => json!({"blocks": [{"block_id": "block:1", "owner": "client:fake"}]}),
             "data.connect" => json!({"ticket": "AAECAwQFBgcICQoLDA0ODw", "expires_in_ms": 60000}),
             "com.superlogical.terminal.resize" => json!({}),
+            "com.superlogical.terminal.size" => json!({"columns": 172, "rows": 23, "cell_width_px": 9, "cell_height_px": 17, "owner": "client:app", "desired": [{"client_id": "client:app", "columns": 172, "rows": 23}]}),
             "session.float_block" => json!({"layer_id": "layer:f", "revision": 6}),
             "session.move_block" => json!({"created_split_id": "split:b", "revision": 7}),
             "session.resize_layer" => json!({"revision": 8}),
@@ -406,6 +407,15 @@ async fn typed_methods_send_revision_18_shapes() {
         .terminal_resize("session:s", "block:1", 120, 40)
         .await
         .unwrap();
+    let size = control.terminal_size("session:s", "block:1").await.unwrap();
+    assert_eq!(
+        size,
+        rex_client::methods::TerminalSize {
+            columns: 172,
+            rows: 23,
+            owner: Some("client:app".into())
+        }
+    );
     let rect = |x, y, w, h| rex_client::view::Rect { x, y, w, h };
     let floated = control
         .session_float_block("session:s", "block:2", rect(0.1, 0.1, 0.6, 0.5))
@@ -472,6 +482,10 @@ async fn typed_methods_send_revision_18_shapes() {
     assert_eq!(
         find("session.set_layer_state"),
         json!({"session_id": "session:s", "layer_id": "layer:f", "state": "minimized"})
+    );
+    assert_eq!(
+        find("com.superlogical.terminal.size"),
+        json!({"session_id": "session:s", "block_id": "block:1", "args": {}})
     );
     assert_eq!(
         find("com.superlogical.terminal.resize")["args"],
