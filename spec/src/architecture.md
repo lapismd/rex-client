@@ -5,6 +5,10 @@ The repository holds one Cargo workspace with one library crate,
 specification validator. The README links the CI status and the published
 specification (RXC-GOV-004 and RXC-GOV-005).
 
+The crate root re-exports the types most consumers need: the control and data
+connections, errors, client info and reconnect tokens, terminal streams,
+`RexTransport`, `UnixTransport` with its `SocketPolicy`, and `SessionView`.
+
 ## Requirements
 
 | ID          | Requirement                                                                                                                                                                                               |
