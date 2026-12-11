@@ -38,6 +38,7 @@ export default defineConfig(tableRequirements(), {
     }),
     book: true,
     specFirst: {
+      dependencyUpdates: true,
       mode: "mapped",
       canonicalPattern:
         "^spec/src/(?:index|architecture|control|data|view|transport|security|spec-governance)\\.md$",

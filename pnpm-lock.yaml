@@ -9,16 +9,16 @@ importers:
   .:
     devDependencies:
       '@lapismd/spec-validator':
-        specifier: ^0.2.1
-        version: 0.2.1
+        specifier: ^0.2.2
+        version: 0.2.2
       prettier:
         specifier: ^3.6.2
         version: 3.10.2
 
 packages:
 
-  '@lapismd/spec-validator@0.2.1':
-    resolution: {integrity: sha512-aHLByppZkay1axSm8KvCwOJz0si8aDyZBXDGWW+d2VQw+66f1KLimw2rEMjYIpLdoSG9+yN5Kd1MKlAJw7xUVw==}
+  '@lapismd/spec-validator@0.2.2':
+    resolution: {integrity: sha512-j0GAMNwIFsVbcgL3rIqQC/dfr1Lhn90gFmJKbVlWreDKeBoT8UyllPk9eq7ELRWDfDBOiGxytY7XlvAPR5PTVg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -38,7 +38,7 @@ packages:
 
 snapshots:
 
-  '@lapismd/spec-validator@0.2.1':
+  '@lapismd/spec-validator@0.2.2':
     dependencies:
       jiti: 2.7.0
       typescript: 5.9.3
