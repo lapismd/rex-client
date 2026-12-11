@@ -1,5 +1,9 @@
 # rex-client
 
+[![CI](https://github.com/lapismd/rex-client/actions/workflows/ci.yml/badge.svg)](https://github.com/lapismd/rex-client/actions/workflows/ci.yml)
+[![Specification](https://github.com/lapismd/rex-client/actions/workflows/publish-spec-pages.yml/badge.svg)](https://lapismd.github.io/rex-client/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
+
 An unofficial Rust client for the [Rex](https://www.superlogical.com/rex)
 terminal multiplexer. It speaks the control protocol (`rex.control.v1`) and the
 terminal data protocol (`rex.data.terminal.v1`) that a Rex Server serves on its
