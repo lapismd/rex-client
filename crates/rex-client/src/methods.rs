@@ -311,6 +311,17 @@ pub struct ServerStatus {
     pub api_min_revision: u32,
 }
 
+/// A terminal's grid as `terminal.size` reports it. Cell pixel sizes and
+/// per-client requests are ignored.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct TerminalSize {
+    pub columns: u16,
+    pub rows: u16,
+    /// The client whose size the terminal uses; `None` when nobody owns it.
+    #[serde(default)]
+    pub owner: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct BytesWritten {
     bytes_written: u64,
@@ -725,6 +736,16 @@ impl ControlConnection {
             )
             .await?;
         Ok(())
+    }
+
+    /// The terminal's current grid and the client that owns its size.
+    pub async fn terminal_size(
+        &self,
+        session_id: &str,
+        block_id: &str,
+    ) -> Result<TerminalSize, RexError> {
+        self.terminal_call("size", session_id, block_id, json!({}))
+            .await
     }
 
     /// The screen and scrollback as escape sequences that redraw it, paging
