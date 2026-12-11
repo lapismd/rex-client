@@ -44,6 +44,10 @@ pub enum StreamEnd {
     BlockClosed,
     /// Close 1013: start a new stream with a new ticket.
     ReconnectRequired,
+    /// Close 1008 after the WELCOME (`data provider unavailable`): the block
+    /// has no data source with that `data_ref_id`, or not for this
+    /// subprotocol. Retrying the same request won't help.
+    Unavailable { reason: String },
     /// Any other close, or a drop. The stream waits for a RESUME.
     Dropped { code: u16, reason: String },
     /// The stream broke the protocol, such as a corrupt snapshot. Start over
@@ -63,6 +67,9 @@ impl StreamEnd {
             1000 => Self::Ended,
             4000 => Self::BlockClosed,
             1013 => Self::ReconnectRequired,
+            1008 => Self::Unavailable {
+                reason: frame.reason.to_string(),
+            },
             code => Self::Dropped {
                 code,
                 reason: frame.reason.to_string(),

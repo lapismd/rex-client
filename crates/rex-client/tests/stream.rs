@@ -189,6 +189,12 @@ async fn close_codes_map_to_stream_ends() {
         (4000, StreamEnd::BlockClosed),
         (1013, StreamEnd::ReconnectRequired),
         (
+            1008,
+            StreamEnd::Unavailable {
+                reason: "data provider unavailable".into(),
+            },
+        ),
+        (
             1011,
             StreamEnd::Dropped {
                 code: 1011,
@@ -198,10 +204,10 @@ async fn close_codes_map_to_stream_ends() {
     ] {
         let rex = FakeRex::new();
         let (data, _) = stream_bytes();
-        let reason = if code == 1011 {
-            "data provider failed"
-        } else {
-            ""
+        let reason = match code {
+            1011 => "data provider failed",
+            1008 => "data provider unavailable",
+            _ => "",
         };
         rex.register_stream(
             TICKET,
@@ -210,11 +216,9 @@ async fn close_codes_map_to_stream_ends() {
         let mut stream = TerminalStream::open(transport(&rex), &DataTicket::from_bytes(TICKET))
             .await
             .unwrap();
-        assert_eq!(
-            collect(&mut stream, &mut empty()).await,
-            expected,
-            "code {code}"
-        );
+        let end = collect(&mut stream, &mut empty()).await;
+        assert_eq!(end.resumable(), code == 1011, "code {code}");
+        assert_eq!(end, expected, "code {code}");
     }
 }
 
