@@ -74,12 +74,12 @@ export default defineConfig(tableRequirements(), {
         },
         {
           pattern:
-            "^(?:spec-validator\\.config\\.mjs$|AGENTS\\.md$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$)",
+            "^(?:spec-validator\\.config\\.mjs$|AGENTS\\.md$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$|\\.github/|scripts/)",
           chapters: ["spec/src/spec-governance.md"],
         },
       ],
       protected: [
-        "^(?:crates/rex-client/(?:src/|Cargo\\.toml$)|Cargo\\.(?:toml|lock)$|package\\.json$|README\\.md$|NOTICE\\.md$|LICENSE\\.md$|AGENTS\\.md$|spec-validator\\.config\\.mjs$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$)",
+        "^(?:crates/rex-client/(?:src/|Cargo\\.toml$)|Cargo\\.(?:toml|lock)$|package\\.json$|README\\.md$|NOTICE\\.md$|LICENSE\\.md$|AGENTS\\.md$|spec-validator\\.config\\.mjs$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$|\\.github/|scripts/)",
       ],
     },
   },

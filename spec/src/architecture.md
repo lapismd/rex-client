@@ -2,7 +2,8 @@
 
 The repository holds one Cargo workspace with one library crate,
 `crates/rex-client`. Package scripts in `package.json` wrap Cargo and the
-specification validator.
+specification validator. The README links the CI status and the published
+specification (RXC-GOV-004 and RXC-GOV-005).
 
 ## Requirements
 
