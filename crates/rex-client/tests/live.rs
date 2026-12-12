@@ -8,8 +8,8 @@ use rex_client::methods::{CreateSession, InitialWindow, LayoutSpec, OwnMode, Tic
 use rex_client::socket_path::default_socket_path;
 use rex_client::transport::RexTransport;
 use rex_client::{
-    ClientInfo, ControlConnection, ControlOptions, StreamEnd, StreamEvent, TerminalStream,
-    UnixTransport,
+    ClientInfo, ControlConnection, ControlEvent, ControlOptions, StreamEnd, StreamEvent,
+    TerminalStream, UnixTransport,
 };
 use serde_json::json;
 
@@ -217,5 +217,103 @@ async fn live_forwarded_socket() {
     let status = control.server_status().await.unwrap();
     assert!(status.host_id.is_some(), "a forwarded Rex reports its host");
     control.session_list().await.unwrap();
+    control.close().await;
+}
+
+/// A program's OSC 7501 report reaches a connection that follows every
+/// session with `event_scope: "all"` and never attached this one, and the
+/// typed `process` and `program_status` calls agree with it (RXC-CTRL-013,
+/// RXC-CTRL-014).
+#[tokio::test]
+#[ignore = "needs a real Rex Server; set REX_LIVE=1"]
+async fn live_program_status_reports_reach_an_unattached_follower() {
+    use rex_client::methods::EventScope;
+    use rex_client::protocol::TerminalEvent;
+
+    let Some(transport) = live() else { return };
+    let info = || ClientInfo::app("rex-client-live-test", env!("CARGO_PKG_VERSION"));
+    let (control, _events) = ControlConnection::connect(&transport, ControlOptions::new(info()))
+        .await
+        .unwrap();
+    let (follower, mut events) =
+        ControlConnection::connect(&transport, ControlOptions::new(info()))
+            .await
+            .unwrap();
+    follower
+        .session_attach_all_scoped(EventScope::All)
+        .await
+        .unwrap();
+    let created = control
+        .session_create(&CreateSession {
+            label: Some(format!("rex-client-live-status-{}", std::process::id())),
+            initial_windows: vec![InitialWindow {
+                window_label: None,
+                layout: LayoutSpec::shell(),
+            }],
+        })
+        .await
+        .unwrap();
+    let session = created.session_id.clone();
+    let block = created.initial_windows.unwrap()[0]
+        .block_ids
+        .clone()
+        .unwrap()[0]
+        .clone();
+    control.session_attach(&session).await.unwrap();
+    // "Lapis live" in base64.
+    control
+        .terminal_write(
+            &session,
+            &block,
+            "printf '\\033]7501;state=blocked:kind=question:app=lapis-live:msg=TGFwaXMgbGl2ZQ==\\033\\\\'\n",
+        )
+        .await
+        .unwrap();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
+    let record = loop {
+        let event = tokio::time::timeout_at(deadline, events.recv())
+            .await
+            .expect("a program_status_changed event in time")
+            .expect("follower open");
+        let ControlEvent::Event { payload, .. } = event else {
+            panic!("follower closed")
+        };
+        let Some((id, event)) = payload.session_event() else {
+            continue;
+        };
+        if id != session {
+            continue;
+        }
+        if let Some(TerminalEvent::ProgramStatusChanged { id, record, .. }) =
+            event.block_event().and_then(|event| event.terminal_event())
+        {
+            assert_eq!(id, "");
+            break record;
+        }
+    };
+    assert_eq!(record.state, "blocked");
+    assert_eq!(record.kind.as_deref(), Some("question"));
+    assert_eq!(record.app.as_deref(), Some("lapis-live"));
+    assert_eq!(record.msg.as_deref(), Some("Lapis live"));
+
+    let listed = control
+        .terminal_program_status(&session, &block)
+        .await
+        .unwrap();
+    assert!(
+        listed
+            .value
+            .iter()
+            .any(|record| record.app.as_deref() == Some("lapis-live")),
+        "{listed:?}"
+    );
+    let process = control.terminal_process(&session, &block).await.unwrap();
+    assert!(process.value.foreground.is_some(), "{process:?}");
+    control.terminal_title(&session, &block).await.unwrap();
+    control
+        .call_value("session.destroy", json!({ "session_id": session }))
+        .await
+        .unwrap();
+    follower.close().await;
     control.close().await;
 }

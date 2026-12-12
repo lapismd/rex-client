@@ -6,7 +6,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{RexError, ServerError};
+use crate::methods::{ProcessInfo, ProgramExit, ProgramStatusRecord, TerminalTitle};
 use crate::{API_REVISION, CONTROL_SUBPROTOCOL};
+
+/// The creator of terminal blocks.
+pub const TERMINAL_CREATOR: &str = "com.superlogical.terminal";
 
 /// A hello must stay below this many bytes; it can carry a reconnect token.
 pub const HELLO_LIMIT: usize = 512;
@@ -180,6 +184,118 @@ impl SessionEvent {
     /// A string field of the event.
     pub fn field(&self, name: &str) -> Option<&str> {
         self.payload.get(name)?.as_str()
+    }
+
+    /// For a `block_event`, the block, its creator, and the inner event.
+    pub fn block_event(&self) -> Option<BlockEvent> {
+        if self.kind != "block_event" {
+            return None;
+        }
+        let text = |name: &str| Some(self.payload.get(name)?.as_str()?.to_owned());
+        Some(BlockEvent {
+            block_id: text("block_id")?,
+            creator_name: text("creator_name").unwrap_or_default(),
+            name: text("name")?,
+            payload: self.payload.get("payload").cloned().unwrap_or(Value::Null),
+        })
+    }
+}
+
+/// An event a block sent, such as a terminal's `process_changed`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BlockEvent {
+    pub block_id: String,
+    pub creator_name: String,
+    /// The event's name without its creator, such as `title_changed`.
+    pub name: String,
+    pub payload: Value,
+}
+
+/// The terminal block events a program-aware client follows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TerminalEvent {
+    ProcessChanged {
+        /// Counts this terminal's `process_changed` events from 1.
+        generation: u64,
+        foreground: Option<ProcessInfo>,
+        ancestors: Vec<ProcessInfo>,
+    },
+    /// One record was created or replaced whole. `id` is `""` for the root.
+    ProgramStatusChanged {
+        id: String,
+        record: ProgramStatusRecord,
+        reason: String,
+    },
+    /// Records were removed; the root is `""`.
+    ProgramStatusRemoved {
+        ids: Vec<String>,
+        reason: String,
+    },
+    ChildExited(ProgramExit),
+    TitleChanged(TerminalTitle),
+}
+
+#[derive(Deserialize)]
+struct ProcessChanged {
+    #[serde(default)]
+    generation: u64,
+    #[serde(default)]
+    foreground: Option<ProcessInfo>,
+    #[serde(default)]
+    ancestors: Option<Vec<ProcessInfo>>,
+}
+
+#[derive(Deserialize)]
+struct StatusChanged {
+    id: String,
+    record: ProgramStatusRecord,
+    #[serde(default)]
+    reason: String,
+}
+
+#[derive(Deserialize)]
+struct StatusRemoved {
+    ids: Vec<String>,
+    #[serde(default)]
+    reason: String,
+}
+
+impl BlockEvent {
+    /// Decodes a terminal event this crate types. Other creators, other
+    /// names, and malformed payloads give `None` and are skipped.
+    pub fn terminal_event(&self) -> Option<TerminalEvent> {
+        if self.creator_name != TERMINAL_CREATOR {
+            return None;
+        }
+        let payload = self.payload.clone();
+        Some(match self.name.as_str() {
+            "process_changed" => {
+                let event: ProcessChanged = serde_json::from_value(payload).ok()?;
+                TerminalEvent::ProcessChanged {
+                    generation: event.generation,
+                    foreground: event.foreground,
+                    ancestors: event.ancestors.unwrap_or_default(),
+                }
+            }
+            "program_status_changed" => {
+                let event: StatusChanged = serde_json::from_value(payload).ok()?;
+                TerminalEvent::ProgramStatusChanged {
+                    id: event.id,
+                    record: event.record,
+                    reason: event.reason,
+                }
+            }
+            "program_status_removed" => {
+                let event: StatusRemoved = serde_json::from_value(payload).ok()?;
+                TerminalEvent::ProgramStatusRemoved {
+                    ids: event.ids,
+                    reason: event.reason,
+                }
+            }
+            "child_exited" => TerminalEvent::ChildExited(serde_json::from_value(payload).ok()?),
+            "title_changed" => TerminalEvent::TitleChanged(serde_json::from_value(payload).ok()?),
+            _ => return None,
+        })
     }
 }
 

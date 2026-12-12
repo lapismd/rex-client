@@ -13,7 +13,7 @@ use crate::view::{Rect, SessionView};
 
 /// The flavor of an interactive shell terminal.
 pub const SHELL_FLAVOR: &str = "com.superlogical.terminal.shell";
-const TERMINAL: &str = "com.superlogical.terminal";
+const TERMINAL: &str = crate::protocol::TERMINAL_CREATOR;
 
 /// How a split divides its space.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -322,6 +322,133 @@ pub struct TerminalSize {
     pub owner: Option<String>,
 }
 
+/// A process as `terminal.process` and `process_changed` describe it. Rex
+/// never sends a process's other arguments; `argv0` is cut to 256 bytes.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct ProcessInfo {
+    pub pid: i64,
+    #[serde(default)]
+    pub user_id: Option<i64>,
+    #[serde(default)]
+    pub user: Option<String>,
+    /// The executable's file name, such as `zsh`.
+    pub name: String,
+    /// The executable's absolute path, symlinks resolved.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// The path it was started through, before symlinks were resolved.
+    #[serde(default)]
+    pub invoked_path: Option<String>,
+    #[serde(default)]
+    pub argv0: Option<String>,
+    /// For an interpreter such as node or python, the script it runs.
+    #[serde(default)]
+    pub script: Option<String>,
+    #[serde(default)]
+    pub cwd: Option<String>,
+}
+
+/// How a terminal's program exited.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct ProgramExit {
+    /// `-1` when there is none, as when a signal ended it.
+    pub exit_code: i64,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+/// The result of `com.superlogical.terminal.process`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct TerminalProcess {
+    /// `None` while the program runs.
+    #[serde(default)]
+    pub last_exit: Option<ProgramExit>,
+    /// The process the terminal started, usually a shell (or `login`).
+    #[serde(default)]
+    pub child: Option<ProcessInfo>,
+    /// The foreground process. For a wrapper such as `sudo`, the command it
+    /// runs.
+    #[serde(default)]
+    pub foreground: Option<ProcessInfo>,
+    /// The foreground process's ancestors, nearest first.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub ancestors: Vec<ProcessInfo>,
+    #[serde(default)]
+    pub home: Option<String>,
+}
+
+/// The process that set a title or sent a status report. Compare `name` as
+/// well as `pid`: process IDs are reused.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct ProcessOwner {
+    pub pid: i64,
+    pub name: String,
+}
+
+/// One OSC 7501 program status record. Each report replaces its record
+/// whole. `state` and `kind` are kept as Rex sent them: a consumer treats an
+/// unknown state as `idle` and an unknown kind as absent.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct ProgramStatusRecord {
+    /// Slash-separated path, as in `build/test`; `None` for the root record.
+    #[serde(default)]
+    pub id: Option<String>,
+    pub state: String,
+    #[serde(default)]
+    pub kind: Option<String>,
+    /// Percent; Rex allows up to 255 on the wire.
+    #[serde(default)]
+    pub progress: Option<u16>,
+    #[serde(default)]
+    pub app: Option<String>,
+    /// `app`, or the nearest parent record's.
+    #[serde(default)]
+    pub effective_app: Option<String>,
+    /// Program-supplied plain text.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// Program-supplied plain text, one line.
+    #[serde(default)]
+    pub msg: Option<String>,
+    /// RFC 3339, by the server's clock.
+    pub updated_at: String,
+    #[serde(default)]
+    pub owner: Option<ProcessOwner>,
+}
+
+#[derive(Deserialize)]
+struct ProgramStatusList {
+    #[serde(default)]
+    records: Vec<ProgramStatusRecord>,
+}
+
+/// The result of `com.superlogical.terminal.title`.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct TerminalTitle {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub owner: Option<ProcessOwner>,
+}
+
+fn null_as_empty<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Ok(Option::<Vec<T>>::deserialize(deserializer)?.unwrap_or_default())
+}
+
+/// Which events `session.attach_all` subscribes the connection to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EventScope {
+    /// Session lifecycle only.
+    Session,
+    /// Every session's events, including block events, without attaching.
+    All,
+}
+
 #[derive(Deserialize)]
 struct BytesWritten {
     bytes_written: u64,
@@ -379,8 +506,18 @@ impl ControlConnection {
     /// Lets the connection call methods on every session without joining any,
     /// receiving session-scope events, and returns the session snapshot.
     pub async fn session_attach_all(&self) -> Result<Vec<SessionSummary>, RexError> {
+        self.session_attach_all_scoped(EventScope::Session).await
+    }
+
+    /// [`Self::session_attach_all`] with an explicit event scope. With
+    /// [`EventScope::All`] the connection also receives every session's block
+    /// events, such as `process_changed`, without `session.attach`.
+    pub async fn session_attach_all_scoped(
+        &self,
+        scope: EventScope,
+    ) -> Result<Vec<SessionSummary>, RexError> {
         let list: SessionList = self
-            .call("session.attach_all", &json!({ "event_scope": "session" }))
+            .call("session.attach_all", &json!({ "event_scope": scope }))
             .await?
             .value;
         Ok(list.sessions.unwrap_or_default())
@@ -736,6 +873,64 @@ impl ControlConnection {
             )
             .await?;
         Ok(())
+    }
+
+    /// Calls a method a block provides through `block.method`, by its short
+    /// name, and keeps the response `seq` for merging with block events.
+    pub async fn block_method<R: serde::de::DeserializeOwned>(
+        &self,
+        session_id: &str,
+        block_id: &str,
+        method: &str,
+        args: Value,
+    ) -> Result<Reply<R>, RexError> {
+        self.call(
+            "block.method",
+            &json!({
+                "session_id": session_id,
+                "block_id": block_id,
+                "method": method,
+                "args": args,
+            }),
+        )
+        .await
+    }
+
+    /// The terminal's foreground process, its ancestors, and how its
+    /// program exited. An older server answers `MethodNotFound`.
+    pub async fn terminal_process(
+        &self,
+        session_id: &str,
+        block_id: &str,
+    ) -> Result<Reply<TerminalProcess>, RexError> {
+        self.block_method(session_id, block_id, "process", json!({}))
+            .await
+    }
+
+    /// Every OSC 7501 status record, root first and each parent before its
+    /// children. An older server answers `MethodNotFound`.
+    pub async fn terminal_program_status(
+        &self,
+        session_id: &str,
+        block_id: &str,
+    ) -> Result<Reply<Vec<ProgramStatusRecord>>, RexError> {
+        let reply: Reply<ProgramStatusList> = self
+            .block_method(session_id, block_id, "program_status", json!({}))
+            .await?;
+        Ok(Reply {
+            seq: reply.seq,
+            value: reply.value.records,
+        })
+    }
+
+    /// The terminal's title and the process that set it.
+    pub async fn terminal_title(
+        &self,
+        session_id: &str,
+        block_id: &str,
+    ) -> Result<Reply<TerminalTitle>, RexError> {
+        self.block_method(session_id, block_id, "title", json!({}))
+            .await
     }
 
     /// The terminal's current grid and the client that owns its size.
