@@ -1,8 +1,8 @@
 //! Unofficial client for the Rex terminal multiplexer.
 //!
 //! The crate speaks Rex's control protocol (`rex.control.v1`) and terminal
-//! data protocol (`rex.data.terminal.v1`), pinned to API revision
-//! [`API_REVISION`]. It is protocol only: rendering, session policy, and any
+//! data protocol (`rex.data.terminal.v1`), negotiating API revisions
+//! [`API_MIN_REVISION`] through [`API_REVISION`]. It is protocol only: rendering, session policy, and any
 //! mapping into an application's own model belong to the caller.
 //!
 //! * [`control`] opens the control connection and calls methods; [`methods`]
@@ -36,8 +36,12 @@ pub use stream::{StreamEnd, StreamEvent, TerminalStream};
 pub use transport::{RexTransport, SocketPolicy, UnixTransport};
 pub use view::SessionView;
 
-/// The Rex control API revision this crate speaks.
-pub const API_REVISION: u32 = 18;
+/// The oldest supported Rex control API revision.
+pub const API_MIN_REVISION: u32 = 18;
+/// The first Rex revision that supports transferring a window between sessions.
+pub const WINDOW_TRANSFER_REVISION: u32 = 22;
+/// The newest supported Rex control API revision.
+pub const API_REVISION: u32 = WINDOW_TRANSFER_REVISION;
 /// WebSocket subprotocol of the control connection.
 pub const CONTROL_SUBPROTOCOL: &str = "rex.control.v1";
 /// WebSocket subprotocol of a terminal data stream.

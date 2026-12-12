@@ -62,6 +62,8 @@ impl FakeReply {
 /// What the welcome says.
 #[derive(Clone, Debug)]
 pub struct FakeWelcome {
+    /// Newest control revision this server accepts.
+    pub api_revision: u32,
     pub client_id: String,
     pub reconnect_token: String,
     /// Whether a hello that carries `reconnect_token` resumes.
@@ -74,6 +76,7 @@ pub struct FakeWelcome {
 impl Default for FakeWelcome {
     fn default() -> Self {
         Self {
+            api_revision: crate::API_REVISION,
             client_id: "client:fake".into(),
             reconnect_token: "fake-reconnect-token".into(),
             accept_resume: true,
@@ -327,8 +330,8 @@ impl FakeRex {
             "limits": {"max_message_bytes": welcome.max_message_bytes},
             "client": {"id": welcome.client_id, "reconnect_token": welcome.reconnect_token, "resumed": resumed},
             "features": [],
-            "api_revision": 18,
-            "api_server_revision": 18,
+            "api_revision": hello["api_revision"].as_u64().unwrap_or(0).min(u64::from(welcome.api_revision)),
+            "api_server_revision": welcome.api_revision,
             "api_min_revision": 0,
         });
         if socket

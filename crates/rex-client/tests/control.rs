@@ -33,11 +33,16 @@ async fn settle() {
 }
 
 #[tokio::test]
-async fn hello_pins_revision_18_and_welcome_is_exposed() {
+async fn hello_offers_revisions_18_to_22_and_accepts_18() {
     let rex = FakeRex::new();
+    rex.set_welcome(FakeWelcome {
+        api_revision: 18,
+        ..Default::default()
+    });
     let (control, _events) = connect(&rex).await;
     let hello = &rex.hellos()[0];
-    assert_eq!(hello["api_revision"], 18);
+    assert_eq!(control.info().api_revision, 18);
+    assert_eq!(hello["api_revision"], 22);
     assert_eq!(hello["api_min_revision"], 18);
     assert_eq!(hello["client"]["kind"], "app");
     assert!(hello.get("reconnect_token").is_none());

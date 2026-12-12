@@ -18,3 +18,5 @@ connections, errors, client info and reconnect tokens, terminal streams,
 | RXC-PKG-003 | `pnpm build`, `pnpm check`, and `pnpm test` MUST run Cargo build, rustfmt, Clippy with warnings denied, and the full test suite.                                                                          |
 | RXC-PKG-004 | The repository MUST be MIT licensed, and `NOTICE.md` MUST credit the MIT community clients that informed the design. It MUST NOT vendor Rex Server documentation or code from projects without a license. |
 | RXC-PKG-005 | The `testkit` feature MUST provide an in-process fake Rex Server so consumers can test against the protocol without a real Rex installation. The feature MUST be off by default.                          |
+
+The control connection negotiates its revision once per hello. Consumers can use the selected revision to expose versioned host actions.

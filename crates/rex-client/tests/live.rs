@@ -98,11 +98,44 @@ async fn live_session_round_trip() {
     );
     let size = control.terminal_size(&session, &block).await.unwrap();
     assert!(size.columns > 0 && size.rows > 0, "{size:?}");
+    let transfer = if control.info().api_server_revision >= rex_client::WINDOW_TRANSFER_REVISION {
+        let destination = control
+            .session_create(&CreateSession {
+                label: Some(format!("rex-client-live-transfer-{}", std::process::id())),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        control
+            .session_attach(&destination.session_id)
+            .await
+            .unwrap();
+        let window = &attached.value.view.windows[0].window_id;
+        let moved = control
+            .session_transfer_window(&session, window, &destination.session_id, None, true)
+            .await;
+        let view = control.session_view(&destination.session_id).await;
+        control
+            .call_value(
+                "session.destroy",
+                json!({"session_id": destination.session_id}),
+            )
+            .await
+            .unwrap();
+        Some((moved, view, window.clone()))
+    } else {
+        None
+    };
     control
         .call_value("session.destroy", json!({ "session_id": session }))
         .await
         .unwrap();
     control.close().await;
+    if let Some((moved, view, window)) = transfer {
+        let view = view.unwrap().value;
+        assert_eq!(moved.unwrap().to_revision, view.revision);
+        assert_eq!(view.active_window_id, Some(window));
+    }
 }
 
 /// A block with no data source of the requested name ends its stream as

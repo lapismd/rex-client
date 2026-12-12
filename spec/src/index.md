@@ -11,9 +11,7 @@ own terminal rendering, Lapis session lifecycle, admission policy, or any
 mapping into Lapis view state. Those belong to consumers such as
 `terminal-host`'s `lapis-terminal-rex` crate.
 
-The client targets Rex API revision 18. A Rex Server translates messages for
-older client revisions, so a server that is newer than revision 18 keeps
-working until it drops revision 18.
+The client negotiates Rex API revisions 18 through 22. Window transfer requires revision 22.
 
 Requirement IDs use the form `RXC-<AREA>-NNN`. Each ID has exactly one row in
 [Verification](verification.md).

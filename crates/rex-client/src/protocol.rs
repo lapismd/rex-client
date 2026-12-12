@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::error::{RexError, ServerError};
 use crate::methods::{ProcessInfo, ProgramExit, ProgramStatusRecord, TerminalTitle};
-use crate::{API_REVISION, CONTROL_SUBPROTOCOL};
+use crate::{API_MIN_REVISION, API_REVISION, CONTROL_SUBPROTOCOL};
 
 /// The creator of terminal blocks.
 pub const TERMINAL_CREATOR: &str = "com.superlogical.terminal";
@@ -89,7 +89,7 @@ pub fn encode_hello(
     let text = serde_json::to_string(&Hello {
         kind: "hello",
         api_revision: API_REVISION,
-        api_min_revision: API_REVISION,
+        api_min_revision: API_MIN_REVISION,
         client,
         reconnect_token: reconnect_token.map(ReconnectToken::expose),
     })?;
@@ -381,7 +381,7 @@ mod tests {
         let text = encode_hello(&ClientInfo::app("lapis", "0.1.0"), None).unwrap();
         let value: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(value["type"], "hello");
-        assert_eq!(value["api_revision"], 18);
+        assert_eq!(value["api_revision"], 22);
         assert_eq!(value["api_min_revision"], 18);
         assert!(value.get("reconnect_token").is_none());
     }
