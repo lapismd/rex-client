@@ -31,7 +31,7 @@ Update the owning chapter before or with a protected change. Run
 
 ## Protocol revision
 
-The crate pins Rex API revision 18. Raising it means re-reading the server's
+The crate supports Rex API revisions 18 through 22. Raising the maximum means re-reading the server's
 `GET /llms.txt` for the new revision, updating typed methods and the
 `control.md` requirements, and re-recording live fixtures with
 `pnpm test:live` against a real Rex Server.

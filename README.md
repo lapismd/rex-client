@@ -7,7 +7,7 @@
 An unofficial Rust client for the [Rex](https://www.superlogical.com/rex)
 terminal multiplexer. It speaks the control protocol (`rex.control.v1`) and the
 terminal data protocol (`rex.data.terminal.v1`) that a Rex Server serves on its
-local socket, pinned to Rex API revision 18.
+local socket, negotiating Rex API revisions 18 through 22.
 
 LapisMD uses it in `terminal-host` to mirror Rex sessions, windows, and splits
 into the Lapis terminal plugin.
