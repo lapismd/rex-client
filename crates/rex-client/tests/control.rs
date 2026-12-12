@@ -612,3 +612,38 @@ async fn the_client_pings_on_its_schedule_without_disturbing_requests() {
     assert!(control.session_list().await.unwrap().is_empty());
     assert!(!control.is_closed());
 }
+
+#[tokio::test]
+async fn moving_windows_preserves_wire_targets_and_both_revisions() {
+    let rex = FakeRex::new();
+    rex.on_request(|method, payload| match method {
+        "session.move_window" => {
+            assert_eq!(
+                payload,
+                &json!({"session_id":"source","window_id":"w","before_window_id":"anchor"})
+            );
+            FakeReply::Ok(json!({"revision": 8}))
+        }
+        "session.transfer_window" => {
+            assert_eq!(
+                payload,
+                &json!({"session_id":"source","window_id":"w","to_session_id":"dest","focus":true})
+            );
+            FakeReply::Ok(json!({"revision":9,"to_revision":3}))
+        }
+        _ => panic!("unexpected {method}"),
+    });
+    let (control, _events) = connect(&rex).await;
+    assert_eq!(
+        control
+            .session_move_window("source", "w", Some("anchor"))
+            .await
+            .unwrap(),
+        8
+    );
+    let moved = control
+        .session_transfer_window("source", "w", "dest", None, true)
+        .await
+        .unwrap();
+    assert_eq!((moved.revision, moved.to_revision), (9, 3));
+}

@@ -258,6 +258,12 @@ pub struct ResizePane {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct TransferredWindow {
+    pub revision: u64,
+    pub to_revision: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Revision {
     pub revision: u64,
 }
@@ -563,6 +569,37 @@ impl ControlConnection {
 
     pub async fn session_new_window(&self, args: &NewWindow) -> Result<NewWindowResult, RexError> {
         Ok(self.call("session.new_window", args).await?.value)
+    }
+
+    /// Reorder a window without changing focus. No anchor places it last.
+    pub async fn session_move_window(
+        &self,
+        session_id: &str,
+        window_id: &str,
+        before_window_id: Option<&str>,
+    ) -> Result<u64, RexError> {
+        let mut args = json!({"session_id":session_id, "window_id":window_id});
+        if let Some(anchor) = before_window_id {
+            args["before_window_id"] = json!(anchor);
+        }
+        let result: Revision = self.call("session.move_window", &args).await?.value;
+        Ok(result.revision)
+    }
+
+    /// Transfer a running window and its blocks without recreating either.
+    pub async fn session_transfer_window(
+        &self,
+        session_id: &str,
+        window_id: &str,
+        to_session_id: &str,
+        before_window_id: Option<&str>,
+        focus: bool,
+    ) -> Result<TransferredWindow, RexError> {
+        let mut args = json!({"session_id":session_id, "window_id":window_id, "to_session_id":to_session_id, "focus":focus});
+        if let Some(anchor) = before_window_id {
+            args["before_window_id"] = json!(anchor);
+        }
+        Ok(self.call("session.transfer_window", &args).await?.value)
     }
 
     pub async fn session_close_window(
