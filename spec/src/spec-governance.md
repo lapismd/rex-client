@@ -21,14 +21,15 @@ MUST update the mapped chapter in the same Jujutsu change.
 
 ## Change map
 
-| Protected area                                                                                                                                                                     | Required chapter     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `crates/rex-client/src/control.rs`, `protocol.rs`, `methods.rs`, `ordered.rs`, `error.rs`, `server.rs`                                                                             | `control.md`         |
-| `crates/rex-client/src/handshake.rs`, `snapshot.rs`, `apc.rs`, `stream.rs`                                                                                                         | `data.md`            |
-| `crates/rex-client/src/view.rs`                                                                                                                                                    | `view.md`            |
-| `crates/rex-client/src/transport.rs`, `socket_path.rs`, `testkit.rs`                                                                                                               | `transport.md`       |
-| `Cargo.toml`, `Cargo.lock`, `crates/rex-client/Cargo.toml`, `src/lib.rs`, `package.json`, `README.md`, `NOTICE.md`, `LICENSE.md`                                                   | `architecture.md`    |
-| `spec-validator.config.mjs`, `AGENTS.md`, `pnpm-workspace.yaml`, `spec/book.toml`, `.gitignore`, `.prettierignore`, workflow files, tooling and doctor configuration, `scripts/**` | `spec-governance.md` |
+| Protected area                                                                                                                                                                     | Required chapter               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `crates/rex-client/src/control.rs`, `protocol.rs`, `methods.rs`, `ordered.rs`, `error.rs`, `server.rs`                                                                             | `control.md`                   |
+| `crates/rex-server-admin/src/**`                                                                                                                                                   | `control.md` and `security.md` |
+| `crates/rex-client/src/handshake.rs`, `snapshot.rs`, `apc.rs`, `stream.rs`                                                                                                         | `data.md`                      |
+| `crates/rex-client/src/view.rs`                                                                                                                                                    | `view.md`                      |
+| `crates/rex-client/src/transport.rs`, `socket_path.rs`, `testkit.rs`                                                                                                               | `transport.md`                 |
+| `Cargo.toml`, `Cargo.lock`, `crates/rex-client/Cargo.toml`, `crates/rex-server-admin/Cargo.toml`, `src/lib.rs`, `package.json`, `README.md`, `NOTICE.md`, `LICENSE.md`             | `architecture.md`              |
+| `spec-validator.config.mjs`, `AGENTS.md`, `pnpm-workspace.yaml`, `spec/book.toml`, `.gitignore`, `.prettierignore`, workflow files, tooling and doctor configuration, `scripts/**` | `spec-governance.md`           |
 
 Tracked `AGENTS.md` is standing workflow: after a verified slice, commit with
 Jujutsu. Do not wait for a later user request.
