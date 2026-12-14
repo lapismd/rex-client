@@ -23,7 +23,7 @@ MUST update the mapped chapter in the same Jujutsu change.
 
 | Protected area                                                                                                                                 | Required chapter     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `crates/rex-client/src/control.rs`, `protocol.rs`, `methods.rs`, `ordered.rs`, `error.rs`                                                      | `control.md`         |
+| `crates/rex-client/src/control.rs`, `protocol.rs`, `methods.rs`, `ordered.rs`, `error.rs`, `server.rs`                                         | `control.md`         |
 | `crates/rex-client/src/handshake.rs`, `snapshot.rs`, `apc.rs`, `stream.rs`                                                                     | `data.md`            |
 | `crates/rex-client/src/view.rs`                                                                                                                | `view.md`            |
 | `crates/rex-client/src/transport.rs`, `socket_path.rs`, `testkit.rs`                                                                           | `transport.md`       |

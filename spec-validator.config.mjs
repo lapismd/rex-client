@@ -51,7 +51,7 @@ export default defineConfig(tableRequirements(), {
       rules: [
         {
           pattern:
-            "^crates/rex-client/src/(?:control|protocol|methods|ordered|error)\\.rs$",
+            "^crates/rex-client/src/(?:control|protocol|methods|ordered|error|server)\\.rs$",
           chapters: ["spec/src/control.md"],
         },
         {
