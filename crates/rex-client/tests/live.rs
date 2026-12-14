@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rex_client::methods::{CreateSession, InitialWindow, LayoutSpec, OwnMode, Ticket};
+use rex_client::server::read_server_info;
 use rex_client::socket_path::default_socket_path;
 use rex_client::transport::RexTransport;
 use rex_client::{
@@ -20,6 +21,26 @@ fn live() -> Option<UnixTransport> {
     Some(UnixTransport::new(
         default_socket_path().expect("REX_SERVER or the default socket"),
     ))
+}
+
+#[tokio::test]
+#[ignore = "needs a real Rex Server; set REX_LIVE=1"]
+async fn live_server_info_is_read_only() {
+    let Some(transport) = live() else { return };
+    let info = read_server_info(
+        &transport,
+        ClientInfo::app("rex-client-live-server-info", env!("CARGO_PKG_VERSION")),
+    )
+    .await
+    .expect("read live Rex information");
+    assert!(
+        (rex_client::API_MIN_REVISION..=rex_client::API_REVISION)
+            .contains(&info.negotiated_revision)
+    );
+    assert!(info.status.server.pid > 0);
+    if let Some(version) = info.version {
+        assert!(!version.rex_version.is_empty());
+    }
 }
 
 #[tokio::test]

@@ -12,6 +12,7 @@
 //! * [`view`] decodes `session.view` leniently.
 //! * [`transport`] abstracts the byte stream; [`socket_path`] finds the local
 //!   server.
+//! * [`server`] reads runtime status and version without attaching to sessions.
 #![forbid(unsafe_code)]
 
 pub mod apc;
@@ -21,6 +22,7 @@ pub mod handshake;
 pub mod methods;
 pub mod ordered;
 pub mod protocol;
+pub mod server;
 pub mod snapshot;
 pub mod socket_path;
 pub mod stream;
