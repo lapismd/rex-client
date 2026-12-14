@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/rex-client"]
+members = ["crates/rex-client", "crates/rex-server-admin"]
 resolver = "3"
 
 [profile.dev]

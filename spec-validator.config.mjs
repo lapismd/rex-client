@@ -60,6 +60,10 @@ export default defineConfig(tableRequirements(), {
           chapters: ["spec/src/data.md"],
         },
         {
+          pattern: "^crates/rex-server-admin/src/",
+          chapters: ["spec/src/control.md", "spec/src/security.md"],
+        },
+        {
           pattern: "^crates/rex-client/src/view\\.rs$",
           chapters: ["spec/src/view.md"],
         },
@@ -70,7 +74,7 @@ export default defineConfig(tableRequirements(), {
         },
         {
           pattern:
-            "^(?:Cargo\\.(?:toml|lock)$|crates/rex-client/Cargo\\.toml$|crates/rex-client/src/lib\\.rs$|package\\.json$|README\\.md$|NOTICE\\.md$|LICENSE\\.md$)",
+            "^(?:Cargo\\.(?:toml|lock)$|crates/(?:rex-client|rex-server-admin)/Cargo\\.toml$|crates/rex-client/src/lib\\.rs$|package\\.json$|README\\.md$|NOTICE\\.md$|LICENSE\\.md$)",
           chapters: ["spec/src/architecture.md"],
         },
         {
@@ -80,7 +84,7 @@ export default defineConfig(tableRequirements(), {
         },
       ],
       protected: [
-        "^(?:crates/rex-client/(?:src/|Cargo\\.toml$)|Cargo\\.(?:toml|lock)$|package\\.json$|README\\.md$|NOTICE\\.md$|LICENSE\\.md$|AGENTS\\.md$|spec-validator\\.config\\.mjs$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$|\\.(?:github|forgejo)/|(?:mise\\.(?:toml|lock)|rust-toolchain\\.toml|turbo\\.json|release-tools\\.doctor\\.json)$|scripts/)",
+        "^(?:crates/(?:rex-client|rex-server-admin)/(?:src/|Cargo\\.toml$)|Cargo\\.(?:toml|lock)$|package\\.json$|README\\.md$|NOTICE\\.md$|LICENSE\\.md$|AGENTS\\.md$|spec-validator\\.config\\.mjs$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$|\\.(?:github|forgejo)/|(?:mise\\.(?:toml|lock)|rust-toolchain\\.toml|turbo\\.json|release-tools\\.doctor\\.json)$|scripts/)",
       ],
     },
   },

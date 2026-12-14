@@ -1,0 +1,237 @@
+use std::fs;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::PathBuf;
+
+use rex_client::testkit::{FakeReply, FakeRex};
+use rex_client::{ClientInfo, server::TailscaleState};
+use rex_server_admin::{EnrollmentAction, EnrollmentError, LocalServerAdmin};
+use serde_json::{Value, json};
+
+struct Fixture {
+    directory: PathBuf,
+    server: FakeRex,
+    listener: tokio::task::JoinHandle<()>,
+    socket: PathBuf,
+    uid: u32,
+}
+
+impl Fixture {
+    async fn new(name: &str) -> Self {
+        let directory = PathBuf::from(format!("/tmp/rxa-{name}-{}", std::process::id()));
+        fs::create_dir(&directory).unwrap();
+        fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
+        let uid = fs::metadata(&directory).unwrap().uid();
+        let socket = directory.join("rex.sock");
+        let server = FakeRex::new();
+        let listener = server.serve_unix(&socket).await.unwrap();
+        fs::set_permissions(&socket, fs::Permissions::from_mode(0o600)).unwrap();
+        Self {
+            directory,
+            server,
+            listener,
+            socket,
+            uid,
+        }
+    }
+
+    async fn run(
+        &self,
+        action: EnrollmentAction,
+    ) -> Result<rex_server_admin::Enrollment, EnrollmentError> {
+        let is_fixture = |pid| pid == std::process::id();
+        let admin = LocalServerAdmin::new(&self.socket, self.uid, &is_fixture);
+        admin.run(client(), action).await
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        self.listener.abort();
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
+fn client() -> ClientInfo {
+    ClientInfo::app("rex-enrollment-tests", "0.1.0")
+}
+
+fn tailscale(state: &str, link: Option<&str>) -> Value {
+    json!({"tailscale": {"state": state, "allow_tailnet_members": false, "auth_url": link}})
+}
+
+#[tokio::test]
+async fn first_sign_in_enables_owner_only_and_polls_without_attaching() {
+    let fixture = Fixture::new("start").await;
+    let mut enabled = false;
+    fixture.server.on_request(move |method, args| match method {
+        "server.status" if enabled => FakeReply::Ok(tailscale(
+            "needs_login",
+            Some("https://login.example.invalid/disposable-secret"),
+        )),
+        "server.status" => FakeReply::Ok(tailscale("disabled", None)),
+        "server.tailscale.enable" => {
+            assert_eq!(*args, json!({"allow_tailnet_members": false}));
+            enabled = true;
+            FakeReply::Ok(tailscale("starting", None))
+        }
+        _ => panic!("unexpected method {method}"),
+    });
+    let starting = fixture.run(EnrollmentAction::BeginSignIn).await.unwrap();
+    assert_eq!(
+        starting.tailscale.unwrap().status.state,
+        TailscaleState::Starting
+    );
+    let polled = fixture.run(EnrollmentAction::Status).await.unwrap();
+    assert!(!format!("{polled:?}").contains("disposable-secret"));
+    let state = polled.tailscale.unwrap();
+    assert_eq!(state.status.state, TailscaleState::NeedsLogin);
+    assert_eq!(
+        state.sign_in_url(),
+        Some("https://login.example.invalid/disposable-secret")
+    );
+    fixture.run(EnrollmentAction::BeginSignIn).await.unwrap();
+    assert_eq!(
+        fixture
+            .server
+            .requests()
+            .iter()
+            .map(|(method, _)| method.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "server.status",
+            "server.tailscale.enable",
+            "server.status",
+            "server.status"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn sign_out_on_a_disabled_server_preserves_existing_enrollment() {
+    let fixture = Fixture::new("disabled").await;
+    fixture.server.on_request(|method, _| {
+        assert_eq!(method, "server.status");
+        FakeReply::Ok(tailscale("disabled", None))
+    });
+    assert_eq!(
+        fixture.run(EnrollmentAction::SignOut).await.unwrap_err(),
+        EnrollmentError::SignOutWhileDisabled
+    );
+    fixture.run(EnrollmentAction::Disable).await.unwrap();
+    assert_eq!(fixture.server.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn rejects_an_unverified_peer_before_sending_any_method() {
+    let fixture = Fixture::new("peer").await;
+    let rejected = LocalServerAdmin::new(&fixture.socket, fixture.uid, &|_| false);
+    assert_eq!(
+        rejected
+            .run(client(), EnrollmentAction::BeginSignIn)
+            .await
+            .unwrap_err(),
+        EnrollmentError::AccessDenied
+    );
+    assert!(fixture.server.hellos().is_empty());
+    assert!(fixture.server.requests().is_empty());
+}
+
+#[tokio::test]
+async fn login_disable_and_sign_out_use_distinct_methods() {
+    let fixture = Fixture::new("actions").await;
+    let mut methods = [
+        ("server.status", "needs_login"),
+        ("server.tailscale.login", "starting"),
+        ("server.status", "needs_machine_approval"),
+        ("server.status", "running"),
+        ("server.tailscale.disable", "disabled"),
+        ("server.status", "running"),
+        ("server.tailscale.logout", "disabled"),
+    ]
+    .into_iter();
+    fixture.server.on_request(move |method, args| {
+        let (expected, returned_state) = methods.next().expect("unexpected request");
+        assert_eq!(method, expected);
+        assert_eq!(*args, json!({}));
+        FakeReply::Ok(tailscale(returned_state, None))
+    });
+
+    for (action, expected) in [
+        (EnrollmentAction::BeginSignIn, TailscaleState::Starting),
+        (
+            EnrollmentAction::BeginSignIn,
+            TailscaleState::NeedsMachineApproval,
+        ),
+        (EnrollmentAction::Disable, TailscaleState::Disabled),
+        (EnrollmentAction::SignOut, TailscaleState::Disabled),
+    ] {
+        let result = fixture.run(action).await.unwrap().tailscale.unwrap();
+        assert_eq!(result.status.state, expected);
+        assert!(result.sign_in_url().is_none());
+    }
+    assert_eq!(fixture.server.requests().len(), 7);
+}
+
+#[tokio::test]
+async fn missing_or_unknown_tailscale_state_blocks_mutation() {
+    let fixture = Fixture::new("unsupported").await;
+    fixture.server.on_request(|method, _| {
+        assert_eq!(method, "server.status");
+        FakeReply::Ok(json!({}))
+    });
+    assert!(
+        fixture
+            .run(EnrollmentAction::Status)
+            .await
+            .unwrap()
+            .tailscale
+            .is_none()
+    );
+    assert_eq!(
+        fixture
+            .run(EnrollmentAction::BeginSignIn)
+            .await
+            .unwrap_err(),
+        EnrollmentError::Unsupported
+    );
+
+    fixture.server.on_request(|method, _| {
+        assert_eq!(method, "server.status");
+        FakeReply::Ok(tailscale(
+            "future_state",
+            Some("https://example.invalid/ignore"),
+        ))
+    });
+    let result = fixture
+        .run(EnrollmentAction::Status)
+        .await
+        .unwrap()
+        .tailscale
+        .unwrap();
+    assert_eq!(result.status.state, TailscaleState::Unknown);
+    assert!(result.sign_in_url().is_none());
+    assert_eq!(
+        fixture.run(EnrollmentAction::Disable).await.unwrap_err(),
+        EnrollmentError::UnknownState
+    );
+}
+
+#[tokio::test]
+async fn enrollment_rejection_omits_the_server_error_message() {
+    let fixture = Fixture::new("denied").await;
+    fixture.server.on_request(|method, _| match method {
+        "server.status" => FakeReply::Ok(tailscale("disabled", None)),
+        "server.tailscale.enable" => FakeReply::Error {
+            code: "forbidden".into(),
+            message: "internal account or sign-in detail".into(),
+            status: 403,
+        },
+        _ => panic!("unexpected method {method}"),
+    });
+    let error = fixture
+        .run(EnrollmentAction::BeginSignIn)
+        .await
+        .unwrap_err();
+    assert_eq!(error, EnrollmentError::AccessDenied);
+    assert!(!error.to_string().contains("internal"));
+}

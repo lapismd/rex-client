@@ -1,0 +1,18 @@
+[package]
+name = "rex-server-admin"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Local Rex Server enrollment operations for native hosts"
+publish = false
+
+[dependencies]
+rex-client = { path = "../rex-client" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["net", "time"] }
+
+[dev-dependencies]
+rex-client = { path = "../rex-client", features = ["testkit"] }
+tokio = { version = "1", features = ["macros", "rt"] }
