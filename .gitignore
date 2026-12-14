@@ -1,4 +1,5 @@
 node_modules/
+.turbo/
 spec/book/
 .qmd/index.sqlite*
 *.log

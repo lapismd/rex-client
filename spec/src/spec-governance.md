@@ -11,24 +11,24 @@ MUST update the mapped chapter in the same Jujutsu change.
 
 ## Requirements
 
-| ID          | Requirement                                                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| RXC-GOV-001 | `spec/src` MUST remain the canonical standalone specification and MUST build with mdBook.                                                            |
-| RXC-GOV-002 | Protected crate, package, and agent-guidance changes MUST update an owning canonical chapter in the same Jujutsu change.                             |
-| RXC-GOV-003 | Every normative requirement ID MUST be unique and MUST have exactly one verification row with concrete evidence.                                     |
-| RXC-GOV-004 | CI MUST run `pnpm spec:check` over the pushed revision range, then `pnpm check`, `pnpm test`, and `pnpm build`, on every pull request and on `main`. |
-| RXC-GOV-005 | Pull requests MUST build the specification book; `main` MUST publish it to GitHub Pages at `https://lapismd.github.io/rex-client/`.                  |
+| ID          | Requirement                                                                                                                                                                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RXC-GOV-001 | `spec/src` MUST remain the canonical standalone specification and MUST build with mdBook.                                                                                                                                                                                                                                                      |
+| RXC-GOV-002 | Protected crate, package, and agent-guidance changes MUST update an owning canonical chapter in the same Jujutsu change.                                                                                                                                                                                                                       |
+| RXC-GOV-003 | Every normative requirement ID MUST be unique and MUST have exactly one verification row with concrete evidence.                                                                                                                                                                                                                               |
+| RXC-GOV-004 | Forgejo CI MUST validate the exact pull-request head or main push revision with `pnpm spec:check`, `pnpm check`, `pnpm test`, and `pnpm build` using the locked mise tools. Required checks MUST reject direct fork PRs before checkout. Forgejo main MUST require the exact PR check and disallow direct pushes, including by administrators. |
+| RXC-GOV-005 | Pull requests MUST build and verify the specification book. Forgejo CI MUST deploy the verified current-main artifact to `https://lapismd.pages.retin.eu/rex-client/` and check its published source receipt.                                                                                                                                  |
 
 ## Change map
 
-| Protected area                                                                                                                                 | Required chapter     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `crates/rex-client/src/control.rs`, `protocol.rs`, `methods.rs`, `ordered.rs`, `error.rs`, `server.rs`                                         | `control.md`         |
-| `crates/rex-client/src/handshake.rs`, `snapshot.rs`, `apc.rs`, `stream.rs`                                                                     | `data.md`            |
-| `crates/rex-client/src/view.rs`                                                                                                                | `view.md`            |
-| `crates/rex-client/src/transport.rs`, `socket_path.rs`, `testkit.rs`                                                                           | `transport.md`       |
-| `Cargo.toml`, `Cargo.lock`, `crates/rex-client/Cargo.toml`, `src/lib.rs`, `package.json`, `README.md`, `NOTICE.md`, `LICENSE.md`               | `architecture.md`    |
-| `spec-validator.config.mjs`, `AGENTS.md`, `pnpm-workspace.yaml`, `spec/book.toml`, `.gitignore`, `.prettierignore`, `.github/**`, `scripts/**` | `spec-governance.md` |
+| Protected area                                                                                                                                                                     | Required chapter     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `crates/rex-client/src/control.rs`, `protocol.rs`, `methods.rs`, `ordered.rs`, `error.rs`, `server.rs`                                                                             | `control.md`         |
+| `crates/rex-client/src/handshake.rs`, `snapshot.rs`, `apc.rs`, `stream.rs`                                                                                                         | `data.md`            |
+| `crates/rex-client/src/view.rs`                                                                                                                                                    | `view.md`            |
+| `crates/rex-client/src/transport.rs`, `socket_path.rs`, `testkit.rs`                                                                                                               | `transport.md`       |
+| `Cargo.toml`, `Cargo.lock`, `crates/rex-client/Cargo.toml`, `src/lib.rs`, `package.json`, `README.md`, `NOTICE.md`, `LICENSE.md`                                                   | `architecture.md`    |
+| `spec-validator.config.mjs`, `AGENTS.md`, `pnpm-workspace.yaml`, `spec/book.toml`, `.gitignore`, `.prettierignore`, workflow files, tooling and doctor configuration, `scripts/**` | `spec-governance.md` |
 
 Tracked `AGENTS.md` is standing workflow: after a verified slice, commit with
 Jujutsu. Do not wait for a later user request.

@@ -1,0 +1,13 @@
+{
+  "repository": "lapismd/rex-client",
+  "checks": ["Rex Client CI / Verify Rex Client (pull_request)"],
+  "turbo": {
+    "buildTasks": ["spec:build"],
+    "jobs": [
+      {
+        "workflow": "ci.yml",
+        "job": "validate"
+      }
+    ]
+  }
+}

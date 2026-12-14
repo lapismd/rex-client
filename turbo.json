@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "spec:build": {
+      "env": ["MDBOOK_OUTPUT__HTML__SITE_URL"],
+      "outputs": ["spec/book/**"]
+    }
+  },
+  "remoteCache": {
+    "signature": true
+  }
+}

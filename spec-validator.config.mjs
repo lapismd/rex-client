@@ -75,12 +75,12 @@ export default defineConfig(tableRequirements(), {
         },
         {
           pattern:
-            "^(?:spec-validator\\.config\\.mjs$|AGENTS\\.md$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$|\\.github/|scripts/)",
+            "^(?:spec-validator\\.config\\.mjs$|AGENTS\\.md$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$|\\.(?:github|forgejo)/|(?:mise\\.(?:toml|lock)|rust-toolchain\\.toml|turbo\\.json|release-tools\\.doctor\\.json)$|scripts/)",
           chapters: ["spec/src/spec-governance.md"],
         },
       ],
       protected: [
-        "^(?:crates/rex-client/(?:src/|Cargo\\.toml$)|Cargo\\.(?:toml|lock)$|package\\.json$|README\\.md$|NOTICE\\.md$|LICENSE\\.md$|AGENTS\\.md$|spec-validator\\.config\\.mjs$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$|\\.github/|scripts/)",
+        "^(?:crates/rex-client/(?:src/|Cargo\\.toml$)|Cargo\\.(?:toml|lock)$|package\\.json$|README\\.md$|NOTICE\\.md$|LICENSE\\.md$|AGENTS\\.md$|spec-validator\\.config\\.mjs$|pnpm-workspace\\.yaml$|spec/book\\.toml$|\\.gitignore$|\\.prettierignore$|\\.(?:github|forgejo)/|(?:mise\\.(?:toml|lock)|rust-toolchain\\.toml|turbo\\.json|release-tools\\.doctor\\.json)$|scripts/)",
       ],
     },
   },
