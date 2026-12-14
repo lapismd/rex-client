@@ -9,6 +9,10 @@ The crate root re-exports the types most consumers need: the control and data
 connections, errors, client info and reconnect tokens, terminal streams,
 `RexTransport`, `UnixTransport` with its `SocketPolicy`, and `SessionView`.
 
+The private pnpm manifest supplies documentation and validation tools. Cargo
+owns compilation and testing. The deployable specification uses signed Turbo
+caching, and Rust compiler artifacts use sccache.
+
 The `server` module reads server information on a dedicated control connection.
 It shares protocol framing with the session client. Its callers decide how to
 admit the transport and when to refresh the status.

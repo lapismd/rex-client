@@ -1,7 +1,7 @@
 # rex-client
 
-[![CI](https://github.com/lapismd/rex-client/actions/workflows/ci.yml/badge.svg)](https://github.com/lapismd/rex-client/actions/workflows/ci.yml)
-[![Specification](https://github.com/lapismd/rex-client/actions/workflows/publish-spec-pages.yml/badge.svg)](https://lapismd.github.io/rex-client/)
+[![CI](https://code.ju.ma/lapismd/rex-client/badges/workflows/ci.yml/badge.svg?branch=main)](https://code.ju.ma/lapismd/rex-client/actions?workflow=ci.yml)
+[![Specification](https://img.shields.io/badge/specification-live-blue)](https://lapismd.pages.retin.eu/rex-client/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
 An unofficial Rust client for the [Rex](https://www.superlogical.com/rex)
@@ -26,11 +26,13 @@ into the Lapis terminal plugin.
 ## Develop
 
 ```sh
-pnpm install
+mise install --locked
+mise run install
 pnpm spec:check
-pnpm check
-pnpm test
-pnpm build
+mise run check
+mise run test
+mise run build
+mise run doctor
 ```
 
 `pnpm test:live` runs the ignored live tests against a real Rex Server

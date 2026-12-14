@@ -1,0 +1,46 @@
+min_version = "2026.10.25"
+
+[tools]
+rust = "1.97.1"
+sccache = "0.21.0"
+node = "24.15.0"
+pnpm = "10.32.1"
+jj = "0.45.1"
+"github:rust-lang/mdBook" = "0.5.4"
+
+[settings]
+lockfile = true
+download_cache = true
+
+[env]
+RUSTC_WRAPPER = "sccache"
+CARGO_INCREMENTAL = "0"
+SCCACHE_DIR = "{{env.HOME}}/.cache/lapis/sccache"
+SCCACHE_CACHE_SIZE = "5G"
+
+[tasks.install]
+run = ["pnpm install --frozen-lockfile --ignore-pnpmfile --prefer-offline --store-dir ~/.local/share/pnpm/store", "cargo fetch --locked"]
+
+[tasks.check]
+run = "pnpm check"
+
+[tasks.test]
+run = "pnpm test"
+
+[tasks.build]
+run = "pnpm build"
+
+[tasks.book]
+run = "pnpm exec turbo run spec:build --summarize"
+
+[tasks.doctor]
+run = "pnpm --config.@lapismd:registry=https://code.ju.ma/api/packages/lapismd/npm/ dlx @lapismd/release-tools@0.6.0 doctor"
+
+[tasks."doctor:local"]
+run = "pnpm --config.@lapismd:registry=https://code.ju.ma/api/packages/lapismd/npm/ dlx @lapismd/release-tools@0.6.0 doctor --local"
+
+[tasks."cache:stats"]
+run = "sccache --show-stats"
+
+[tasks."cache:qualify"]
+run = "sh scripts/check-compiler-cache.sh"
