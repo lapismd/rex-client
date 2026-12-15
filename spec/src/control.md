@@ -3,6 +3,10 @@
 The control connection is one WebSocket at `GET /api/control` with the
 subprotocol `rex.control.v1`. Every frame is one JSON object in a text message.
 
+Local enrollment verifies the peer before creating its control connection.
+Native callers using socket-bound identity verify the exact stream that then
+carries the control handshake (RXC-SEC-004).
+
 ## Requirements
 
 | ID           | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

@@ -137,6 +137,52 @@ async fn rejects_an_unverified_peer_before_sending_any_method() {
 }
 
 #[tokio::test]
+async fn verifies_the_connected_socket_after_ownership_and_before_protocol_traffic() {
+    let fixture = Fixture::new("socket-verifier").await;
+    fixture.server.on_request(|method, _| {
+        assert_eq!(method, "server.status");
+        FakeReply::Ok(tailscale("disabled", None))
+    });
+    let wrong_owner = LocalServerAdmin::new_with_socket_verifier(
+        &fixture.socket,
+        fixture.uid.wrapping_add(1),
+        &|_| panic!("unowned socket reached the verifier"),
+    );
+    assert_eq!(
+        wrong_owner
+            .run(client(), EnrollmentAction::Status)
+            .await
+            .unwrap_err(),
+        EnrollmentError::AccessDenied
+    );
+
+    let denied =
+        LocalServerAdmin::new_with_socket_verifier(&fixture.socket, fixture.uid, &|_| false);
+    assert_eq!(
+        denied
+            .run(client(), EnrollmentAction::Status)
+            .await
+            .unwrap_err(),
+        EnrollmentError::AccessDenied
+    );
+    assert!(fixture.server.hellos().is_empty());
+    assert!(fixture.server.requests().is_empty());
+
+    let verify = |stream: &tokio::net::UnixStream| {
+        assert_eq!(stream.peer_cred().unwrap().uid(), fixture.uid);
+        stream.peer_addr().unwrap().as_pathname() == Some(fixture.socket.as_path())
+    };
+    let enrolled =
+        LocalServerAdmin::new_with_socket_verifier(&fixture.socket, fixture.uid, &verify);
+    enrolled
+        .run(client(), EnrollmentAction::Status)
+        .await
+        .unwrap();
+    assert_eq!(fixture.server.hellos().len(), 1);
+    assert_eq!(fixture.server.requests().len(), 1);
+}
+
+#[tokio::test]
 async fn login_disable_and_sign_out_use_distinct_methods() {
     let fixture = Fixture::new("actions").await;
     let mut methods = [
