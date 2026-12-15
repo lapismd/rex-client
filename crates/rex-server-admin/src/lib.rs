@@ -11,6 +11,7 @@ use rex_client::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tokio::net::UnixStream;
 
 /// A host must verify the Rex process identified by the kernel before it can
 /// read sensitive state or administer the server on this socket.
@@ -30,7 +31,24 @@ impl<'a> LocalServerAdmin<'a> {
             socket: VerifiedSocket {
                 path,
                 uid,
-                verify_peer,
+                verifier: PeerVerifier::Process(verify_peer),
+            },
+        }
+    }
+
+    /// Use the connected socket to verify the kernel's peer identity, for
+    /// example by checking its audit token on macOS. Ownership and peer UID
+    /// are checked first, and this same stream carries the Rex connection.
+    pub fn new_with_socket_verifier(
+        path: &'a Path,
+        uid: u32,
+        verify_peer: &'a (dyn Fn(&UnixStream) -> bool + Send + Sync),
+    ) -> Self {
+        Self {
+            socket: VerifiedSocket {
+                path,
+                uid,
+                verifier: PeerVerifier::Socket(verify_peer),
             },
         }
     }
@@ -57,7 +75,12 @@ impl<'a> LocalServerAdmin<'a> {
 struct VerifiedSocket<'a> {
     path: &'a Path,
     uid: u32,
-    verify_peer: &'a (dyn Fn(u32) -> bool + Send + Sync),
+    verifier: PeerVerifier<'a>,
+}
+
+enum PeerVerifier<'a> {
+    Process(&'a (dyn Fn(u32) -> bool + Send + Sync)),
+    Socket(&'a (dyn Fn(&UnixStream) -> bool + Send + Sync)),
 }
 
 impl RexTransport for VerifiedSocket<'_> {
@@ -67,11 +90,19 @@ impl RexTransport for VerifiedSocket<'_> {
                 return Err(unverified());
             }
             SocketPolicy::OwnedBy(self.uid).check(self.path)?;
-            let stream = tokio::net::UnixStream::connect(self.path).await?;
+            let stream = UnixStream::connect(self.path).await?;
             let peer = stream.peer_cred()?;
-            let pid = peer.pid().and_then(|pid| u32::try_from(pid).ok());
-            if peer.uid() != self.uid || !pid.is_some_and(|pid| pid != 0 && (self.verify_peer)(pid))
-            {
+            if peer.uid() != self.uid {
+                return Err(unverified());
+            }
+            let verified = match self.verifier {
+                PeerVerifier::Process(verify) => peer
+                    .pid()
+                    .and_then(|pid| u32::try_from(pid).ok())
+                    .is_some_and(|pid| pid != 0 && verify(pid)),
+                PeerVerifier::Socket(verify) => verify(&stream),
+            };
+            if !verified {
                 return Err(unverified());
             }
             Ok(Box::new(stream) as BoxedIo)
