@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use rex_client::testkit::{FakeReply, FakeRex};
 use rex_client::{ClientInfo, server::TailscaleState};
-use rex_server_admin::{EnrollmentAction, EnrollmentError, LocalServerAdmin};
+use rex_server_admin::{EnrollmentAction, EnrollmentError, LocalServerAdmin, StopError, StopMode};
 use serde_json::{Value, json};
 
 struct Fixture {
@@ -57,6 +57,108 @@ fn client() -> ClientInfo {
 
 fn tailscale(state: &str, link: Option<&str>) -> Value {
     json!({"tailscale": {"state": state, "allow_tailnet_members": false, "auth_url": link}})
+}
+
+#[tokio::test]
+async fn stops_only_the_confirmed_instance_on_the_verified_connection() {
+    let fixture = Fixture::new("stop").await;
+    fixture.server.on_request(|method, args| match method {
+        "server.status" => FakeReply::Ok(json!({"instance_id": "observed"})),
+        "server.stop" => {
+            assert_eq!(*args, json!({"if_idle": true}));
+            FakeReply::Ok(json!({}))
+        }
+        _ => panic!("unexpected method {method}"),
+    });
+    let verified = LocalServerAdmin::new(&fixture.socket, fixture.uid, &|pid| {
+        pid == std::process::id()
+    });
+    verified
+        .stop(client(), "observed", StopMode::IdleOnly, || true)
+        .await
+        .unwrap();
+    assert_eq!(fixture.server.hellos().len(), 1);
+    assert_eq!(fixture.server.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn refuses_an_instance_replacement_a_lost_admission_and_an_unverified_peer() {
+    let fixture = Fixture::new("stop-refused").await;
+    fixture.server.on_request(|method, _| {
+        assert_eq!(method, "server.status");
+        FakeReply::Ok(json!({"instance_id": "replacement"}))
+    });
+    let rejected = LocalServerAdmin::new(&fixture.socket, fixture.uid, &|_| false);
+    assert_eq!(
+        rejected
+            .stop(client(), "old", StopMode::Confirmed, || true)
+            .await,
+        Err(StopError::AccessDenied)
+    );
+    assert!(fixture.server.hellos().is_empty());
+    let verified = LocalServerAdmin::new(&fixture.socket, fixture.uid, &|pid| {
+        pid == std::process::id()
+    });
+    assert_eq!(
+        verified
+            .stop(client(), "old", StopMode::Confirmed, || true)
+            .await,
+        Err(StopError::InstanceChanged)
+    );
+    assert_eq!(
+        verified
+            .stop(client(), "replacement", StopMode::Confirmed, || false)
+            .await,
+        Err(StopError::AccessDenied)
+    );
+    assert_eq!(fixture.server.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn idle_stop_reports_busy_without_falling_back_to_confirmed_stop() {
+    let fixture = Fixture::new("stop-busy").await;
+    fixture.server.on_request(|method, args| match method {
+        "server.status" => FakeReply::Ok(json!({"instance_id": "observed"})),
+        "server.stop" if args["if_idle"] == true => FakeReply::error("conflict", 409),
+        "server.stop" if args["if_idle"] == false => FakeReply::Ok(json!({})),
+        _ => panic!("unexpected request {method}"),
+    });
+    let verified = LocalServerAdmin::new(&fixture.socket, fixture.uid, &|pid| {
+        pid == std::process::id()
+    });
+    assert_eq!(
+        verified
+            .stop(client(), "observed", StopMode::IdleOnly, || true)
+            .await,
+        Err(StopError::Busy)
+    );
+    assert_eq!(fixture.server.requests().len(), 2);
+    verified
+        .stop(client(), "observed", StopMode::Confirmed, || true)
+        .await
+        .unwrap();
+    assert_eq!(fixture.server.requests().len(), 4);
+}
+
+#[tokio::test]
+#[ignore = "stops a disposable Rex process started for this test"]
+async fn live_stop_acknowledges_only_the_disposable_rex_instance() {
+    let socket = PathBuf::from(std::env::var_os("REX_STOP_TEST_SOCKET").unwrap());
+    let pid: u32 = std::env::var("REX_STOP_TEST_PID").unwrap().parse().unwrap();
+    let instance = std::env::var("REX_STOP_TEST_INSTANCE").unwrap();
+    let uid = fs::metadata(&socket).unwrap().uid();
+    let matches_pid = |observed| observed == pid;
+    let admin = LocalServerAdmin::new(&socket, uid, &matches_pid);
+    assert_eq!(
+        admin
+            .stop(client(), "unconfirmed", StopMode::Confirmed, || true)
+            .await,
+        Err(StopError::InstanceChanged)
+    );
+    admin
+        .stop(client(), &instance, StopMode::IdleOnly, || true)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]

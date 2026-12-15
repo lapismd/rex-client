@@ -1,6 +1,10 @@
-//! Native-host primitives for local Rex enrollment.
+//! Native-host primitives for local Rex administration.
 
 #![forbid(unsafe_code)]
+
+mod lifecycle;
+
+pub use lifecycle::{StopError, StopMode};
 
 use std::{fmt, io, path::Path, time::Duration};
 
