@@ -72,6 +72,30 @@ impl LayoutSpec {
         }
     }
 
+    /// One interactive terminal using the host's chosen shell. Keep arguments
+    /// separate from the executable and leave unspecified Rex defaults alone.
+    pub fn shell_with(cwd: Option<&str>, shell: &str, args: &[&str], env: &[(&str, &str)]) -> Self {
+        let mut options = json!({ "shell": shell });
+        if let Some(cwd) = cwd {
+            options["cwd"] = cwd.into();
+        }
+        if !args.is_empty() {
+            options["args"] = json!(args);
+        }
+        if !env.is_empty() {
+            options["env"] = Value::Object(
+                env.iter()
+                    .map(|&(name, value)| (name.into(), value.into()))
+                    .collect(),
+            );
+        }
+        Self::Block {
+            flavor: SHELL_FLAVOR.into(),
+            label: None,
+            options: Some(options),
+        }
+    }
+
     /// One shell terminal that starts in `cwd`.
     pub fn shell_in(cwd: impl Into<String>) -> Self {
         Self::Block {

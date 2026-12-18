@@ -1,7 +1,7 @@
 # Architecture
 
 The Cargo workspace contains the `rex-client` session and transport library and
-the separate `rex-server-admin` library for native host enrollment. Package
+the separate `rex-server-admin` library for verified runtime reads and native host enrollment. Package
 scripts in `package.json` wrap Cargo and the
 specification validator. The README links the CI status and the published
 specification (RXC-GOV-004 and RXC-GOV-005).
