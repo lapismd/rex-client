@@ -31,6 +31,13 @@ pub type OpenFuture<'a> = Pin<Box<dyn Future<Output = io::Result<BoxedIo>> + Sen
 ///
 /// Each control or data connection opens its own stream.
 pub trait RexTransport: Send + Sync {
+    /// DNS hostname for the HTTP Host header on an already authenticated TLS
+    /// stream. The transport must verify this same name when opening the stream.
+    /// Unix-socket transports leave this unset and use localhost.
+    fn websocket_authority(&self) -> Option<&str> {
+        None
+    }
+
     fn open(&self) -> OpenFuture<'_>;
 }
 
@@ -140,9 +147,28 @@ pub async fn open_websocket(
     subprotocol: &'static str,
     max_message_bytes: usize,
 ) -> Result<RexSocket, RexError> {
+    // Construct the upgrade before opening a stream. An authority must not
+    // be able to introduce userinfo, a port, another path or request headers.
+    let mut request = match transport.websocket_authority() {
+        None => format!("ws://localhost{path}"),
+        Some(host) => {
+            if host.len() > 253
+                || !host.split('.').all(|label| {
+                    (1..=63).contains(&label.len())
+                        && !label.starts_with('-')
+                        && !label.ends_with('-')
+                        && label
+                            .bytes()
+                            .all(|ch| ch.is_ascii_alphanumeric() || ch == b'-')
+                })
+            {
+                return Err(RexError::Protocol("invalid WebSocket authority".into()));
+            }
+            format!("wss://{host}{path}")
+        }
+    }
+    .into_client_request()?;
     let io = transport.open().await?;
-    // Over a Unix socket any host works; the server routes by path.
-    let mut request = format!("ws://localhost{path}").into_client_request()?;
     request.headers_mut().insert(
         "Sec-WebSocket-Protocol",
         HeaderValue::from_static(subprotocol),

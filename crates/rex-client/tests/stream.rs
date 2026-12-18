@@ -235,3 +235,67 @@ async fn a_corrupt_snapshot_ends_the_stream() {
     assert!(matches!(end, StreamEnd::Failed { .. }), "{end:?}");
     assert!(!end.resumable());
 }
+
+#[tokio::test]
+async fn websocket_authority_follows_the_transport() {
+    use rex_client::{CONTROL_PATH, ClientInfo, ControlConnection, ControlOptions, DATA_PATH};
+    for (authority, expected) in [
+        (None, "localhost"),
+        (Some("rex.test.ts.net"), "rex.test.ts.net"),
+    ] {
+        let rex = FakeRex::new();
+        let transport = Arc::new(rex.transport().with_websocket_authority(authority));
+        let (control, _events) = ControlConnection::connect(
+            transport.as_ref(),
+            ControlOptions::new(ClientInfo::app("test", "1")),
+        )
+        .await
+        .unwrap();
+        let (data, _) = stream_bytes();
+        rex.register_stream(
+            TICKET,
+            script(data, Some(100), FakeStreamEnd::Close(4000, "done".into())),
+        );
+        let mut stream = TerminalStream::open(transport, &DataTicket::from_bytes(TICKET))
+            .await
+            .unwrap();
+        let _ = collect(&mut stream, &mut empty()).await;
+        stream.resume().await.unwrap();
+        assert_eq!(
+            rex.upgrades(),
+            [CONTROL_PATH, DATA_PATH, DATA_PATH].map(|path| (path.into(), expected.into()))
+        );
+        control.close().await;
+    }
+}
+
+#[tokio::test]
+async fn invalid_authority_never_opens_a_stream() {
+    use rex_client::transport::{OpenFuture, open_websocket};
+    struct Invalid(&'static str);
+    impl RexTransport for Invalid {
+        fn websocket_authority(&self) -> Option<&str> {
+            Some(self.0)
+        }
+        fn open(&self) -> OpenFuture<'_> {
+            panic!("opened before validation")
+        }
+    }
+    for host in [
+        "",
+        "user@host",
+        "host/path",
+        "host:443",
+        "host?x",
+        "host#fragment",
+        "host\r\nx: injected",
+        "a..b",
+        "-bad",
+        "bad-",
+    ] {
+        assert!(matches!(
+            open_websocket(&Invalid(host), "/api/control", "rex.control.v1", 512).await,
+            Err(RexError::Protocol(_))
+        ));
+    }
+}
