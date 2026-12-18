@@ -131,6 +131,7 @@ struct Inner {
     handler: Mutex<Handler>,
     requests: Mutex<Vec<(String, Value)>>,
     hellos: Mutex<Vec<Value>>,
+    upgrades: Mutex<Vec<(String, String)>>,
     welcome: Mutex<FakeWelcome>,
     controls: Mutex<Vec<mpsc::UnboundedSender<ControlCmd>>>,
     tickets: Mutex<HashMap<[u8; 16], Arc<Mutex<FakeStream>>>>,
@@ -161,6 +162,7 @@ impl FakeRex {
                 })),
                 requests: Mutex::new(Vec::new()),
                 hellos: Mutex::new(Vec::new()),
+                upgrades: Mutex::new(Vec::new()),
                 welcome: Mutex::new(FakeWelcome::default()),
                 controls: Mutex::new(Vec::new()),
                 tickets: Mutex::new(HashMap::new()),
@@ -182,6 +184,11 @@ impl FakeRex {
     /// Every request received so far, as `(method, payload)`.
     pub fn requests(&self) -> Vec<(String, Value)> {
         self.inner.requests.lock().unwrap().clone()
+    }
+
+    /// Upgrade paths and Host headers, in connection order.
+    pub fn upgrades(&self) -> Vec<(String, String)> {
+        self.inner.upgrades.lock().unwrap().clone()
     }
 
     /// Every hello received so far.
@@ -254,7 +261,10 @@ impl FakeRex {
 
     /// A transport that serves this fake in memory.
     pub fn transport(&self) -> FakeTransport {
-        FakeTransport { rex: self.clone() }
+        FakeTransport {
+            rex: self.clone(),
+            authority: None,
+        }
     }
 
     /// Serves this fake on a Unix socket until the task is aborted.
@@ -271,8 +281,19 @@ impl FakeRex {
     async fn serve<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(self, io: S) {
         let route = Arc::new(Mutex::new(String::new()));
         let seen = route.clone();
+        let inner = self.inner.clone();
         let callback = move |request: &Request, mut response: Response| {
             let path = request.uri().path().to_owned();
+            let host = request
+                .headers()
+                .get("Host")
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or_default();
+            inner
+                .upgrades
+                .lock()
+                .unwrap()
+                .push((path.clone(), host.to_owned()));
             let wanted = match path.as_str() {
                 CONTROL_PATH => CONTROL_SUBPROTOCOL,
                 DATA_PATH => TERMINAL_SUBPROTOCOL,
@@ -567,9 +588,22 @@ pub fn session_event(session_id: &str, kind: &str, payload: Value) -> Value {
 #[derive(Clone)]
 pub struct FakeTransport {
     rex: FakeRex,
+    authority: Option<String>,
+}
+
+impl FakeTransport {
+    /// Simulate an external transport's upgrade authority in memory.
+    pub fn with_websocket_authority(mut self, authority: Option<&str>) -> Self {
+        self.authority = authority.map(str::to_owned);
+        self
+    }
 }
 
 impl RexTransport for FakeTransport {
+    fn websocket_authority(&self) -> Option<&str> {
+        self.authority.as_deref()
+    }
+
     fn open(&self) -> OpenFuture<'_> {
         Box::pin(async move {
             let (client, server) = tokio::io::duplex(256 * 1024);
