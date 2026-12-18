@@ -383,3 +383,26 @@ async fn enrollment_rejection_omits_the_server_error_message() {
     assert_eq!(error, EnrollmentError::AccessDenied);
     assert!(!error.to_string().contains("internal"));
 }
+
+#[tokio::test]
+async fn runtime_information_requires_the_verified_peer() {
+    let fixture = Fixture::new("runtime").await;
+    fixture.server.on_request(|method, _| match method {
+        "server.status" => {
+            FakeReply::Ok(json!({"pid": 41, "instance_id": "verified", "session_count": 2}))
+        }
+        "server.version" => FakeReply::Ok(json!({"rex_version": "test"})),
+        _ => panic!("unexpected method {method}"),
+    });
+    let rejected = LocalServerAdmin::new(&fixture.socket, fixture.uid, &|_| false);
+    assert!(rejected.read_info(client()).await.is_err());
+    assert!(fixture.server.hellos().is_empty());
+    let verified = LocalServerAdmin::new(&fixture.socket, fixture.uid, &|pid| {
+        pid == std::process::id()
+    });
+    let info = verified.read_info(client()).await.unwrap();
+    assert_eq!(info.status.server.instance_id, "verified");
+    assert_eq!(info.version.unwrap().rex_version, "test");
+    assert_eq!(fixture.server.hellos().len(), 1);
+    assert_eq!(fixture.server.requests().len(), 2);
+}

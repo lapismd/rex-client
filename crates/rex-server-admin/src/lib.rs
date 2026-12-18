@@ -57,6 +57,14 @@ impl<'a> LocalServerAdmin<'a> {
         }
     }
 
+    /// Inspect the verified peer without attaching to any session.
+    pub async fn read_info(
+        &self,
+        client: ClientInfo,
+    ) -> Result<rex_client::server::ServerInfo, RexError> {
+        rex_client::server::read_server_info(&self.socket, client).await
+    }
+
     /// Runs one bounded, typed operation on its own verified connection.
     /// The caller owns UI admission, serializing mutations, and polling.
     pub async fn run(

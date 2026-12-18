@@ -382,7 +382,12 @@ async fn typed_methods_send_revision_18_shapes() {
             direction: SplitDirection::Horizontal,
             side: Side::After,
             ratio: None,
-            layout: rex_client::methods::LayoutSpec::shell(),
+            layout: rex_client::methods::LayoutSpec::shell_with(
+                Some("/work dir"),
+                "/bin/bash",
+                &["--login", "-i"],
+                &[("COLORTERM", "truecolor")],
+            ),
             focus: false,
         })
         .await
@@ -465,6 +470,20 @@ async fn typed_methods_send_revision_18_shapes() {
             .1
             .clone()
     };
+    assert_eq!(
+        find("session.new_split")["layout"]["block"]["options"],
+        json!({"cwd": "/work dir", "shell": "/bin/bash", "args": ["--login", "-i"], "env": {"COLORTERM": "truecolor"}})
+    );
+    assert_eq!(
+        serde_json::to_value(rex_client::methods::LayoutSpec::shell_with(
+            None,
+            "/bin/sh",
+            &[],
+            &[]
+        ))
+        .unwrap()["block"]["options"],
+        json!({"shell": "/bin/sh"})
+    );
     assert_eq!(
         find("session.new_split")["layout"]["block"]["flavor"],
         "com.superlogical.terminal.shell"
