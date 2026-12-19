@@ -9,5 +9,15 @@
         "job": "validate"
       }
     ]
+  },
+  "supersession": {
+    "workflows": [
+      {
+        "workflow": "ci.yml",
+        "mode": "selective",
+        "admissionJob": "validate",
+        "publisherJobs": ["pages"]
+      }
+    ]
   }
 }
