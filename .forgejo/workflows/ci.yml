@@ -55,11 +55,17 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@9d443daf2b9013e8d4a15e7c63ece4c0500d7266
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@741e9d07e73e763ca0a271b93e634322d4463445
         with:
           install: "false"
           initialize-jj: "true"
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@9d443daf2b9013e8d4a15e7c63ece4c0500d7266
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@741e9d07e73e763ca0a271b93e634322d4463445
+        with:
+          save: ${{ github.ref == 'refs/heads/main' }}
+          s3-bucket: ${{ vars.LAPIS_SCCACHE_BUCKET }}
+          s3-endpoint: ${{ vars.LAPIS_SCCACHE_ENDPOINT }}
+          s3-access-key-id: ${{ secrets.LAPIS_SCCACHE_ACCESS_KEY_ID }}
+          s3-secret-access-key: ${{ secrets.LAPIS_SCCACHE_SECRET_ACCESS_KEY }}
       - name: Install frozen dependencies
         run: mise run install
       - name: Select the committed spec-first range
