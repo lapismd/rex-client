@@ -47,3 +47,9 @@ Forgejo supersedes obsolete PR and main validation. A closed PR starts only
 the light cancellation job. Main cancellation preserves a running Pages writer.
 Pages waits for earlier publishers and admits only the exact verified source
 that remains current on main.
+
+Rust validation uses the shared `rust-cache` action from release-tools 0.11.0.
+It reads and writes compiler objects in the organization's shared S3-compatible
+store when the store settings are present. Without them, or when the store is
+unreachable, the job uses the runner-local archive, which only `main` saves. The
+store changes build time only; required checks and their results are unchanged.
