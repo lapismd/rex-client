@@ -3,6 +3,9 @@
 #![forbid(unsafe_code)]
 
 mod lifecycle;
+mod options;
+
+pub use options::TailscaleOptions;
 
 pub use lifecycle::{StopError, StopMode};
 
@@ -72,13 +75,35 @@ impl<'a> LocalServerAdmin<'a> {
         client: ClientInfo,
         action: EnrollmentAction,
     ) -> Result<Enrollment, EnrollmentError> {
+        self.run_with_options(client, action, &TailscaleOptions::default())
+            .await
+    }
+
+    /// Start a node with validated enrollment settings. Never change the
+    /// membership policy or configuration of an already active node.
+    pub async fn begin_sign_in(
+        &self,
+        client: ClientInfo,
+        options: &TailscaleOptions,
+    ) -> Result<Enrollment, EnrollmentError> {
+        self.run_with_options(client, EnrollmentAction::BeginSignIn, options)
+            .await
+    }
+
+    async fn run_with_options(
+        &self,
+        client: ClientInfo,
+        action: EnrollmentAction,
+        options: &TailscaleOptions,
+    ) -> Result<Enrollment, EnrollmentError> {
         let (control, _) = ControlConnection::connect(&self.socket, ControlOptions::new(client))
             .await
             .map_err(EnrollmentError::from_rex)?;
         // Rex may take up to ten seconds to accept a sign-in request.
-        let result = tokio::time::timeout(Duration::from_secs(15), enroll(&control, action))
-            .await
-            .unwrap_or(Err(EnrollmentError::Timeout));
+        let result =
+            tokio::time::timeout(Duration::from_secs(15), enroll(&control, action, options))
+                .await
+                .unwrap_or(Err(EnrollmentError::Timeout));
         control.close().await;
         result
     }
@@ -146,10 +171,17 @@ pub struct Enrollment {
 pub struct TailscaleEnrollment {
     #[serde(flatten)]
     pub status: TailscaleStatus,
-    auth_url: Option<SignInUrl>,
+    auth_url: Option<PrivateUrl>,
+    control_url: Option<PrivateUrl>,
 }
 
 impl TailscaleEnrollment {
+    /// The reported control server, if any. The native host must verify the
+    /// login link against its own requested origin before opening it.
+    pub fn control_url(&self) -> Option<&str> {
+        self.control_url.as_ref().map(|url| url.0.as_str())
+    }
+
     /// A transient value for validation and opening by the native host.
     /// Keep it out of renderer responses, preferences and logs.
     pub fn sign_in_url(&self) -> Option<&str> {
@@ -162,16 +194,18 @@ impl TailscaleEnrollment {
 
 #[derive(Deserialize)]
 #[serde(transparent)]
-struct SignInUrl(String);
+struct PrivateUrl(String);
 
-impl fmt::Debug for SignInUrl {
+impl fmt::Debug for PrivateUrl {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("SignInUrl(<redacted>)")
+        f.write_str("PrivateUrl(<redacted>)")
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EnrollmentError {
+    #[error("Invalid Tailscale enrollment options")]
+    InvalidOptions,
     #[error("Rex enrollment is unavailable on this connection")]
     AccessDenied,
     #[error("This Rex server does not offer built-in Tailscale enrollment")]
@@ -224,6 +258,7 @@ async fn request(
 async fn enroll(
     control: &ControlConnection,
     action: EnrollmentAction,
+    options: &TailscaleOptions,
 ) -> Result<Enrollment, EnrollmentError> {
     let current = request(control, "server.status", json!({})).await?;
     if action == EnrollmentAction::Status {
@@ -233,12 +268,14 @@ async fn enroll(
         .tailscale
         .as_ref()
         .ok_or(EnrollmentError::Unsupported)?;
+    if tailscale.status.state == TailscaleState::Unknown {
+        return Err(EnrollmentError::UnknownState);
+    }
+    options.check_active(tailscale)?;
     let (method, args) = match (action, tailscale.status.state) {
-        (_, TailscaleState::Unknown) => return Err(EnrollmentError::UnknownState),
-        (EnrollmentAction::BeginSignIn, TailscaleState::Disabled) => (
-            "server.tailscale.enable",
-            json!({ "allow_tailnet_members": false }),
-        ),
+        (EnrollmentAction::BeginSignIn, TailscaleState::Disabled) => {
+            ("server.tailscale.enable", options.enable_args())
+        }
         (EnrollmentAction::BeginSignIn, TailscaleState::NeedsLogin)
             if tailscale.sign_in_url().is_none() =>
         {

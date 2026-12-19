@@ -406,3 +406,100 @@ async fn runtime_information_requires_the_verified_peer() {
     assert_eq!(fixture.server.hellos().len(), 1);
     assert_eq!(fixture.server.requests().len(), 2);
 }
+
+#[test]
+fn sign_in_options_validate_before_connection() {
+    use rex_server_admin::TailscaleOptions;
+    for hostname in ["", "-rex", "rex-", "a.b", " host", "r_ex", &"a".repeat(64)] {
+        assert!(TailscaleOptions::new(Some(hostname), &[], None, false).is_err());
+    }
+    for url in [
+        "",
+        "http://control.example",
+        "https://a.example/path",
+        "https://a.example//",
+        "https://a.example?q",
+        "https://a.example#f",
+        "https://a.example\\@b.example",
+        "https://user:secret@a.example",
+        "https://localhost",
+        "https://127.0.0.1",
+        "https://a.example:0",
+        "https://a.example:65536",
+        "https://a.example:-1",
+        "https://a.example:443\n",
+        "https://a..example",
+        "https://a.0x7f",
+        "https://a.example:443:443",
+    ] {
+        assert!(
+            TailscaleOptions::new(None, &[], Some(url), false).is_err(),
+            "{url}"
+        );
+    }
+    for tag in [
+        "tag:",
+        "rex",
+        "tag:1",
+        "tag:-host",
+        "tag:host_x",
+        "tag:host,tag:t",
+        "tag:host\n",
+    ] {
+        assert!(TailscaleOptions::new(None, &[tag.to_owned()], None, true).is_err());
+    }
+    assert!(TailscaleOptions::new(None, &["tag:rex".into()], None, false).is_err());
+    assert!(TailscaleOptions::new(None, &[], None, true).is_err());
+    assert!(
+        TailscaleOptions::new(None, &["tag:rex".into(), "tag:REX".into()], None, true).is_err()
+    );
+}
+
+#[tokio::test]
+async fn sign_in_options_apply_only_to_disabled_nodes() {
+    use rex_server_admin::TailscaleOptions;
+    let fixture = Fixture::new("options").await;
+    let admin = LocalServerAdmin::new(&fixture.socket, fixture.uid, &|pid| {
+        pid == std::process::id()
+    });
+    let control = "https://control.example:8443";
+    let opts = TailscaleOptions::new(
+        Some("rex-notes"),
+        &["tag:rex".into(), "tag:work".into()],
+        Some("https://control.example:8443/"),
+        true,
+    )
+    .unwrap();
+    fixture.server.on_request(move |method, args| match method {
+        "server.status" => FakeReply::Ok(tailscale("disabled", None)),
+        "server.tailscale.enable" => {
+            assert_eq!(*args, json!({"hostname":"rex-notes","advertise_tags":["tag:rex","tag:work"],"control_url":control,"allow_tailnet_members":true}));
+            FakeReply::Ok(tailscale("starting", None))
+        }
+        _ => panic!("unexpected method {method}"),
+    });
+    admin.begin_sign_in(client(), &opts).await.unwrap();
+    fixture.server.on_request(move |method, _| {
+        assert_eq!(method, "server.status");
+        FakeReply::Ok(json!({"tailscale":{"state":"needs_login","allow_tailnet_members":true,"auth_url":"https://control.example:8443/register/test","control_url":control}}))
+    });
+    assert_eq!(
+        admin.begin_sign_in(client(), &opts).await.unwrap_err(),
+        EnrollmentError::Conflict
+    );
+    let changed = TailscaleOptions::new(None, &[], Some("https://other.example"), false).unwrap();
+    assert_eq!(
+        admin.begin_sign_in(client(), &changed).await.unwrap_err(),
+        EnrollmentError::Conflict
+    );
+    let resumed = TailscaleOptions::new(None, &[], Some(control), false).unwrap();
+    let node = admin
+        .begin_sign_in(client(), &resumed)
+        .await
+        .unwrap()
+        .tailscale
+        .unwrap();
+    assert_eq!(node.control_url(), Some(control));
+    assert!(node.sign_in_url().is_some());
+    assert!(!format!("{node:?}").contains("control.example"));
+}
