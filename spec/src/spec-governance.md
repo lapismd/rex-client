@@ -35,3 +35,10 @@ Tracked `AGENTS.md` is standing workflow: after a verified slice, commit with
 Jujutsu. Do not wait for a later user request.
 
 A change to the supported revision range is qualified with the oldest supported welcome in the fake transport and with a live session round trip covering the newly admitted method.
+
+## Shared release tooling pin
+
+The release-tools commands in the repository toolchain use the reviewed 0.10.4
+release. Changes to the pin follow this chapter’s specification gate and the
+existing protected Forgejo checks. The pin does not change product or publication
+policy.
