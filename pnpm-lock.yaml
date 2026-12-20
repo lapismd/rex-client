@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@lapismd/spec-validator':
-        specifier: ^0.2.4
-        version: 0.2.4
+        specifier: ^0.2.5
+        version: 0.2.5
       prettier:
         specifier: ^3.6.2
         version: 3.10.2
@@ -20,8 +20,8 @@ importers:
 
 packages:
 
-  '@lapismd/spec-validator@0.2.4':
-    resolution: {integrity: sha512-3rI91k2YgQwu755CC0kOswyj5vcCaGeGj2pcD4EjccMuSzeNljzzYxtyjrBpbTyX+AWZwWM1ZMphH/zGkz6U5g==, tarball: https://code.ju.ma/api/packages/lapismd/npm/%40lapismd%2Fspec-validator/-/0.2.4/spec-validator-0.2.4.tgz}
+  '@lapismd/spec-validator@0.2.5':
+    resolution: {integrity: sha512-wF2nzryoFZmItRtuk9PCxMLZ06KMXofCtHWlo6bV4QOkU21Rk7cjRsQjedOi9bByvHVQJ04oz/EdoEFbz5wfDQ==, tarball: https://code.ju.ma/api/packages/lapismd/npm/%40lapismd%2Fspec-validator/-/0.2.5/spec-validator-0.2.5.tgz}
     hasBin: true
 
   '@turbo/darwin-64@2.11.14':
@@ -72,12 +72,18 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
 snapshots:
 
-  '@lapismd/spec-validator@0.2.4':
+  '@lapismd/spec-validator@0.2.5':
     dependencies:
       jiti: 2.7.0
       typescript: 5.9.3
+      yaml: 2.9.1
 
   '@turbo/darwin-64@2.11.14':
     optional: true
@@ -111,3 +117,5 @@ snapshots:
       '@turbo/windows-arm64': 2.11.14
 
   typescript@5.9.3: {}
+
+  yaml@2.9.1: {}
