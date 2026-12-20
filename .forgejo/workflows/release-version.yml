@@ -1,0 +1,39 @@
+name: Rex Client Changesets
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Create or update the version pull request
+        type: boolean
+        default: false
+enable-openid-connect: true
+concurrency:
+  group: vault-index-changesets
+  cancel-in-progress: false
+jobs:
+  version:
+    name: Prepare the Rex Client version pull request
+    if: github.repository == 'lapismd/rex-client' && github.ref == 'refs/heads/main'
+    runs-on: [lapis-light]
+    timeout-minutes: 15
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@3a2f70f584c7acc53e8a186a9104cbf3fa343826
+        with:
+          install: "false"
+      - name: Install frozen Changesets tools
+        run: mise exec -- pnpm install --frozen-lockfile --ignore-scripts
+      - name: Preview or update the protected version branch
+        env:
+          APPLY_VERSION: ${{ inputs.apply }}
+          READ_TOKEN: ${{ forge.token }}
+          RELEASE_REPOSITORY_AUDIENCE: ${{ vars.RELEASE_REPOSITORY_AUDIENCE }}
+        run: mise exec -- node scripts/plan-source-version.mjs
+    env:
+      MISE_DISABLE_TOOLS: rust,sccache,mdbook

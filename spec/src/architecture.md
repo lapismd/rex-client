@@ -30,3 +30,7 @@ admit the transport and when to refresh the status.
 | RXC-PKG-006 | Local Tailscale enrollment MUST live in the separate private, unsafe-free `rex-server-admin` crate, which MUST reuse `rex-client` control framing. The session client MUST NOT depend on the enrollment crate. |
 
 The control connection negotiates its revision once per hello. Consumers can use the selected revision to expose versioned host actions.
+
+Changesets governs the private Cargo version and lockfile for the
+`rex-client@<version>` release series. Repository source tags identify commits
+qualified by the required protected-main Rust check.

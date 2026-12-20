@@ -19,10 +19,13 @@
     "spec:check": "spec-validator check",
     "spec:first": "spec-validator first",
     "spec:validate": "spec-validator validate",
-    "spec:search": "spec-validator search"
+    "spec:search": "spec-validator search",
+    "release:version": "changeset version && node scripts/sync-cargo-version.mjs && pnpm install --lockfile-only --ignore-scripts"
   },
   "devDependencies": {
-    "@lapismd/spec-validator": "^0.2.4",
+    "@changesets/cli": "3.0.3",
+    "@lapismd/release-tools": "0.11.1",
+    "@lapismd/spec-validator": "^0.2.5",
     "prettier": "^3.6.2",
     "turbo": "^2.11.14"
   }
