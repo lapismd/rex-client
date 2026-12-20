@@ -67,3 +67,6 @@ Protected main previews the version pull request. An explicit apply dispatch
 requires the exact main Rust check and a repository-scoped writer credential.
 The version command updates the changelog, package version and Cargo
 versions. The approved version PR passes the repository’s normal Rust checks.
+
+The version preview may use a repository-local pnpm store on hosted runners.
+The store is ignored so release preparation can verify a clean source checkout.

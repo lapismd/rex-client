@@ -9,3 +9,4 @@ AGENTS.override.md
 .cursor/
 
 /target/
+.pnpm-store/

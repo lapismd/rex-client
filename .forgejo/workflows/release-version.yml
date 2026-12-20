@@ -10,7 +10,7 @@ on:
         default: false
 enable-openid-connect: true
 concurrency:
-  group: vault-index-changesets
+  group: rex-client-changesets
   cancel-in-progress: false
 jobs:
   version:
