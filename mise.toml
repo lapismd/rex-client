@@ -34,10 +34,10 @@ run = "pnpm build"
 run = "pnpm exec turbo run spec:build --summarize"
 
 [tasks.doctor]
-run = "pnpm --config.@lapismd:registry=https://code.ju.ma/api/packages/lapismd/npm/ dlx @lapismd/release-tools@0.10.4 doctor"
+run = "pnpm --config.@lapismd:registry=https://code.ju.ma/api/packages/lapismd/npm/ dlx @lapismd/release-tools@0.11.0 doctor"
 
 [tasks."doctor:local"]
-run = "pnpm --config.@lapismd:registry=https://code.ju.ma/api/packages/lapismd/npm/ dlx @lapismd/release-tools@0.10.4 doctor --local"
+run = "pnpm --config.@lapismd:registry=https://code.ju.ma/api/packages/lapismd/npm/ dlx @lapismd/release-tools@0.11.0 doctor --local"
 
 [tasks."cache:stats"]
 run = "sccache --show-stats"

@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@lapismd/spec-validator':
-        specifier: ^0.2.3
-        version: 0.2.3
+        specifier: ^0.2.4
+        version: 0.2.4
       prettier:
         specifier: ^3.6.2
         version: 3.10.2
@@ -20,8 +20,8 @@ importers:
 
 packages:
 
-  '@lapismd/spec-validator@0.2.3':
-    resolution: {integrity: sha512-HmW7CdrX2DL2LRQfKizZgGl6JH9WrHzwo82WoKqgI643BXZ0XqKJqHNMuo9vglamsutp2dfTtNRvN7PQZwDbdA==, tarball: https://code.ju.ma/api/packages/lapismd/npm/%40lapismd%2Fspec-validator/-/0.2.3/spec-validator-0.2.3.tgz}
+  '@lapismd/spec-validator@0.2.4':
+    resolution: {integrity: sha512-3rI91k2YgQwu755CC0kOswyj5vcCaGeGj2pcD4EjccMuSzeNljzzYxtyjrBpbTyX+AWZwWM1ZMphH/zGkz6U5g==, tarball: https://code.ju.ma/api/packages/lapismd/npm/%40lapismd%2Fspec-validator/-/0.2.4/spec-validator-0.2.4.tgz}
     hasBin: true
 
   '@turbo/darwin-64@2.11.14':
@@ -74,7 +74,7 @@ packages:
 
 snapshots:
 
-  '@lapismd/spec-validator@0.2.3':
+  '@lapismd/spec-validator@0.2.4':
     dependencies:
       jiti: 2.7.0
       typescript: 5.9.3
