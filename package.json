@@ -1,6 +1,6 @@
 {
   "name": "@lapismd/rex-client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Rust client for the Rex terminal multiplexer control and data protocols",
   "license": "MIT",

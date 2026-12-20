@@ -238,7 +238,7 @@ dependencies = [
 
 [[package]]
 name = "rex-client"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "futures-util",
@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "rex-server-admin"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rex-client",
  "serde",
