@@ -61,3 +61,10 @@ The tag MUST resolve to an exact protected-main commit that passed the required
 Rust and specification checks. Consumers record the resolved commit SHA in
 their manifest and Cargo lockfile. Cargo source releases make no crate registry
 publication. The two crates share the source release and remain private.
+
+## Changesets source release workflow
+
+Protected main previews the version pull request. An explicit apply dispatch
+requires the exact main Rust check and a repository-scoped writer credential.
+The version command updates the changelog, package version and Cargo
+versions. The approved version PR passes the repository’s normal Rust checks.
