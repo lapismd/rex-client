@@ -1,0 +1,3 @@
+[registries.lapismd]
+index = "sparse+https://code.ju.ma/api/packages/lapismd/cargo/"
+credential-provider = "cargo:token"
