@@ -22,7 +22,7 @@
     "spec:search": "spec-validator search"
   },
   "devDependencies": {
-    "@lapismd/spec-validator": "^0.2.3",
+    "@lapismd/spec-validator": "^0.2.4",
     "prettier": "^3.6.2",
     "turbo": "^2.11.14"
   }
