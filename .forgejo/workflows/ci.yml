@@ -40,7 +40,7 @@ jobs:
     steps:
       - name: Cancel superseded main validation
         if: github.event_name == 'push'
-        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@1525d4a218695d5f1961ac61c2b9f63fa38e3cfc
+        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@3a2f70f584c7acc53e8a186a9104cbf3fa343826
         with:
           publishers: '["Publish the canonical specification"]'
           token: ${{ forge.token }}
@@ -55,11 +55,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@741e9d07e73e763ca0a271b93e634322d4463445
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@3a2f70f584c7acc53e8a186a9104cbf3fa343826
         with:
           install: "false"
           initialize-jj: "true"
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@741e9d07e73e763ca0a271b93e634322d4463445
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/rust-cache@3a2f70f584c7acc53e8a186a9104cbf3fa343826
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
           s3-bucket: ${{ vars.LAPIS_SCCACHE_BUCKET }}
@@ -131,7 +131,7 @@ jobs:
           tar -xzf incoming/specification.tar.gz -C book
       - name: Order publication and verify current source
         id: supersession-publication
-        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@1525d4a218695d5f1961ac61c2b9f63fa38e3cfc
+        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@3a2f70f584c7acc53e8a186a9104cbf3fa343826
         with:
           publishers: '["Publish the canonical specification"]'
           token: ${{ forge.token }}
