@@ -34,3 +34,7 @@ The control connection negotiates its revision once per hello. Consumers can use
 Changesets governs the private Cargo version and lockfile for the
 `rex-client@<version>` release series. Repository source tags identify commits
 qualified by the required protected-main Rust check.
+
+Rex Client and Rex Server Admin share the repository Changesets version.
+The crates are publishable only to LapisMD’s Forgejo Cargo registry. Publish
+the client first so the administration crate can resolve the same version.

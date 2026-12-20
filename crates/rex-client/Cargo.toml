@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "Unofficial client for the Rex terminal multiplexer control and terminal data protocols"
-publish = false
+publish = ["lapismd"]
 
 [features]
 default = []

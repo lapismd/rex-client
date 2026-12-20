@@ -56,11 +56,10 @@ store changes build time only; required checks and their results are unchanged.
 
 ## Cargo source releases
 
-Stable `cargo@<version>` tags identify Forgejo releases of the Rex Client and Rex Server Admin workspace crates.
+Stable `rex-client@<version>` tags identify Forgejo releases of the Rex Client and Rex Server Admin workspace crates.
 The tag MUST resolve to an exact protected-main commit that passed the required
 Rust and specification checks. Consumers record the resolved commit SHA in
-their manifest and Cargo lockfile. Cargo source releases make no crate registry
-publication. The two crates share the source release and remain private.
+their manifest and Cargo lockfile. Publish the client before the administration crate in the LapisMD Cargo registry.
 
 ## Changesets source release workflow
 

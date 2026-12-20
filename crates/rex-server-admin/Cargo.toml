@@ -4,10 +4,10 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 description = "Local Rex Server enrollment operations for native hosts"
-publish = false
+publish = ["lapismd"]
 
 [dependencies]
-rex-client = { path = "../rex-client" }
+rex-client = { path = "../rex-client", registry = "lapismd", version = "0.1" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
