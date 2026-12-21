@@ -1,0 +1,49 @@
+name: Rex Client Cargo publication
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Exact protected-main commit approved for publication
+        type: string
+        required: true
+      apply:
+        description: Publish a new version rather than verify the existing release
+        type: boolean
+        default: false
+enable-openid-connect: true
+concurrency:
+  group: rex-client-cargo-release
+  cancel-in-progress: false
+jobs:
+  cargo:
+    name: Verify or publish the tagged Cargo release
+    if: github.repository == 'lapismd/rex-client' && github.ref == 'refs/heads/main'
+    runs-on: [lapis-docker]
+    timeout-minutes: 45
+    env:
+      CI: "true"
+      MISE_YES: "1"
+      MISE_LOCKED: "1"
+      APPROVED_COMMIT: ${{ inputs.commit }}
+      APPLY_CARGO: ${{ inputs.apply }}
+      RELEASE_REPOSITORY_AUDIENCE: ${{ vars.RELEASE_REPOSITORY_AUDIENCE }}
+      RELEASE_PACKAGE_AUDIENCE: ${{ vars.RELEASE_PACKAGE_AUDIENCE }}
+    steps:
+      - name: Require the selected main revision
+        run: test "$APPROVED_COMMIT" = "$GITHUB_SHA"
+      - uses: https://data.forgejo.org/actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@d2d0baee8e7ab8e8c01b590706d2aac92e1c620d
+      - name: Verify the existing release
+        if: inputs.apply != true
+        run: mise exec -- node scripts/forgejo-cargo-release.mjs verify
+      - name: Publish the crate cohort and record the release
+        id: publish-cargo
+        if: inputs.apply == true
+        run: |
+          test -n "$RELEASE_REPOSITORY_AUDIENCE"
+          test -n "$RELEASE_PACKAGE_AUDIENCE"
+          mise exec -- node scripts/forgejo-cargo-release.mjs publish

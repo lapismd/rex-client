@@ -23,6 +23,20 @@ into the Lapis terminal plugin.
 - Lenient decoding of `session.view`.
 - A Unix-socket transport and a `testkit` fake Rex Server.
 
+## Install from Forgejo Cargo
+
+Configure the LapisMD Cargo registry in `.cargo/config.toml`:
+
+```toml
+[registries.lapismd]
+index = "sparse+https://code.ju.ma/api/packages/lapismd/cargo/"
+```
+
+Add `rex-client = { version = "0.1", registry = "lapismd" }`. Native hosts can
+also depend on `rex-server-admin` from the same registry. Each coordinated
+[Forgejo release](https://code.ju.ma/lapismd/rex-client/releases) includes both
+crate archives and the immutable tag that Git consumers can pin.
+
 ## Develop
 
 ```sh

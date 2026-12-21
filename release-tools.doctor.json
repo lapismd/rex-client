@@ -10,6 +10,11 @@
       }
     ]
   },
+  "cargoPublication": {
+    "workflow": "release-cargo.yml",
+    "job": "cargo",
+    "step": "publish-cargo"
+  },
   "supersession": {
     "workflows": [
       {

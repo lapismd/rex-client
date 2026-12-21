@@ -38,7 +38,7 @@ A change to the supported revision range is qualified with the oldest supported 
 
 ## Shared release tooling pin
 
-The release-tools commands in the repository toolchain use the reviewed 0.11.1
+The release-tools commands in the repository toolchain use the reviewed 0.11.5
 release. Changes to the pin follow this chapter’s specification gate and the
 existing protected Forgejo checks. The pin does not change product or publication
 policy.
@@ -48,7 +48,7 @@ the light cancellation job. Main cancellation preserves a running Pages writer.
 Pages waits for earlier publishers and admits only the exact verified source
 that remains current on main.
 
-Rust validation uses the shared `rust-cache` action from release-tools 0.11.1.
+Rust validation uses the shared `rust-cache` action from release-tools 0.11.5.
 It reads and writes compiler objects in the organization's shared S3-compatible
 store when the store settings are present. Without them, or when the store is
 unreachable, the job uses the runner-local archive, which only `main` saves. The
@@ -59,14 +59,24 @@ store changes build time only; required checks and their results are unchanged.
 Stable `rex-client@<version>` tags identify Forgejo releases of the Rex Client and Rex Server Admin workspace crates.
 The tag MUST resolve to an exact protected-main commit that passed the required
 Rust and specification checks. Consumers record the resolved commit SHA in
-their manifest and Cargo lockfile. Publish the client before the administration crate in the LapisMD Cargo registry.
+their manifest and Cargo lockfile. Publish the client before the administration
+crate in the LapisMD Cargo registry. The publisher MUST bind both crate archives
+to the approved main commit, link both registry versions to this repository,
+and attach the exact registry archives to the release. Full Doctor verifies
+the current Cargo version and release evidence.
+
+The dedicated Cargo workflow defaults to read-only verification. Publication
+requires an explicit apply dispatch with the exact current protected main
+commit, successful required CI, and Forgejo Authorized Integrations scoped
+to the workflow. Retry MUST preserve any matching published version, tag,
+and archive. Required CI checks the packaged source identity of both crates.
 
 ## Changesets source release workflow
 
 Protected main previews the version pull request. An explicit apply dispatch
 requires the exact main Rust check and a repository-scoped writer credential.
 The version command updates the changelog, package version and Cargo
-versions. The approved version PR passes the repository’s normal Rust checks.
+versions, and records the Cargo version in the architecture chapter. The approved version PR passes the repository’s normal Rust checks.
 
 The version preview may use a repository-local pnpm store on hosted runners.
 The store is ignored so release preparation can verify a clean source checkout.

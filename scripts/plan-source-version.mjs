@@ -78,7 +78,7 @@ const result = spawnSync(
     "--version-command",
     "pnpm release:version",
     "--allow",
-    "crates/rex-client/Cargo.toml,crates/rex-server-admin/Cargo.toml,Cargo.lock",
+    "crates/rex-client/Cargo.toml,crates/rex-server-admin/Cargo.toml,Cargo.lock,spec/src/architecture.md",
     ...(apply ? ["--apply"] : []),
   ],
   {

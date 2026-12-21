@@ -32,3 +32,8 @@ const updates = crates.map((crate) => {
 });
 for (const [file, contents] of updates) writeFileSync(file, contents);
 writeFileSync(lockPath, lock);
+
+const chapter = "spec/src/architecture.md";
+const contents = readFileSync(chapter, "utf8");
+const versionMarker = /^(Cargo package version: )\d+\.\d+\.\d+(\.)$/gm;
+writeFileSync(chapter, replaceVersion(contents, versionMarker, chapter));
