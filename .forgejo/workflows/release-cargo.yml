@@ -36,7 +36,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@d2d0baee8e7ab8e8c01b590706d2aac92e1c620d
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@a492fd908e04c3a2ecde738671befd13acc5d520
       - name: Verify the existing release
         if: inputs.apply != true
         run: mise exec -- node scripts/forgejo-cargo-release.mjs verify
