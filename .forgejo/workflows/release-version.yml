@@ -17,7 +17,7 @@ jobs:
     name: Prepare the Rex Client version pull request
     if: github.repository == 'lapismd/rex-client' && github.ref == 'refs/heads/main'
     runs-on: [lapis-light]
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: https://data.forgejo.org/actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -29,11 +29,11 @@ jobs:
           install: "false"
       - name: Install frozen Changesets tools
         run: mise exec -- pnpm install --frozen-lockfile --ignore-scripts
-      - name: Preview or update the protected version branch
+      - name: Prepare the protected version branch
         env:
           APPLY_VERSION: ${{ inputs.apply }}
           READ_TOKEN: ${{ forge.token }}
-          RELEASE_REPOSITORY_AUDIENCE: ${{ vars.RELEASE_REPOSITORY_AUDIENCE }}
+          VERSION_REPOSITORY_AUDIENCE: ${{ vars.VERSION_REPOSITORY_AUDIENCE }}
         run: mise exec -- node scripts/plan-source-version.mjs
     env:
       MISE_DISABLE_TOOLS: rust,sccache,mdbook
