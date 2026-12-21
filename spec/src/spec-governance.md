@@ -73,8 +73,11 @@ and archive. Required CI checks the packaged source identity of both crates.
 
 ## Changesets source release workflow
 
-Protected main previews the version pull request. An explicit apply dispatch
-requires the exact main Rust check and a repository-scoped writer credential.
+Protected main previews each version proposal and automatically creates or
+updates it when releasable Changesets exist and the exact main Rust check
+passes. Manual dispatch is read-only by default. Applying a proposal requires
+a dedicated repository-scoped version writer restricted to this workflow.
+The workflow stops if a newer main revision supersedes the plan.
 The version command updates the changelog, package version and Cargo
 versions, and records the Cargo version in the architecture chapter. The approved version PR passes the repository’s normal Rust checks.
 
