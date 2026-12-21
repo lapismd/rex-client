@@ -38,17 +38,17 @@ A change to the supported revision range is qualified with the oldest supported 
 
 ## Shared release tooling pin
 
-The release-tools commands in the repository toolchain use the reviewed 0.11.5
+The release-tools commands in the repository toolchain use the reviewed 0.11.6
 release. Changes to the pin follow this chapter’s specification gate and the
-existing protected Forgejo checks. The pin does not change product or publication
-policy.
+existing protected Forgejo checks. The setup, Rust cache and supersession actions use the commit behind the same
+published release tag.
 
 Forgejo supersedes obsolete PR and main validation. A closed PR starts only
 the light cancellation job. Main cancellation preserves a running Pages writer.
 Pages waits for earlier publishers and admits only the exact verified source
 that remains current on main.
 
-Rust validation uses the shared `rust-cache` action from release-tools 0.11.5.
+Rust validation uses the shared `rust-cache` action from release-tools 0.11.6.
 It reads and writes compiler objects in the organization's shared S3-compatible
 store when the store settings are present. Without them, or when the store is
 unreachable, the job uses the runner-local archive, which only `main` saves. The
