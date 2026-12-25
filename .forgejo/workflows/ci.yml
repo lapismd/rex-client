@@ -55,7 +55,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@a492fd908e04c3a2ecde738671befd13acc5d520
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@990d02935acd5cfd76170ce4bb29641103491d9e
         with:
           install: "false"
           initialize-jj: "true"
