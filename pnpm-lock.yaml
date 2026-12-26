@@ -101,6 +101,7 @@ packages:
 
   '@lapismd/spec-validator@0.2.5':
     resolution: {integrity: sha512-wF2nzryoFZmItRtuk9PCxMLZ06KMXofCtHWlo6bV4QOkU21Rk7cjRsQjedOi9bByvHVQJ04oz/EdoEFbz5wfDQ==, tarball: https://code.ju.ma/api/packages/lapismd/npm/%40lapismd%2Fspec-validator/-/0.2.5/spec-validator-0.2.5.tgz}
+    engines: {node: '>=22'}
     hasBin: true
 
   '@manypkg/find-root@3.1.0':
