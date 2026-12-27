@@ -24,7 +24,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@a477d94b0cd19335d296a927cf00175b351cde34
+      - uses: https://code.ju.ma/lapismd/release-tools/actions/mise-setup@be9cfc16048f8a4e34e53c3a37774ecf2a0265ee
         with:
           install: "false"
       - name: Install frozen Changesets tools
