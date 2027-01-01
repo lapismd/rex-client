@@ -40,7 +40,7 @@ jobs:
     steps:
       - name: Cancel superseded main validation
         if: github.event_name == 'push'
-        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@a492fd908e04c3a2ecde738671befd13acc5d520
+        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@be9cfc16048f8a4e34e53c3a37774ecf2a0265ee
         with:
           publishers: '["Publish the canonical specification"]'
           token: ${{ forge.token }}
@@ -133,7 +133,7 @@ jobs:
           tar -xzf incoming/specification.tar.gz -C book
       - name: Order publication and verify current source
         id: supersession-publication
-        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@a492fd908e04c3a2ecde738671befd13acc5d520
+        uses: https://code.ju.ma/lapismd/release-tools/actions/supersession@be9cfc16048f8a4e34e53c3a37774ecf2a0265ee
         with:
           publishers: '["Publish the canonical specification"]'
           token: ${{ forge.token }}
